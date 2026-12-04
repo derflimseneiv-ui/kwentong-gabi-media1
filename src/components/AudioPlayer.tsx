@@ -180,7 +180,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         }}
       />
 
-      <div className="bg-zinc-950/95 backdrop-blur-xl border border-rose-500/40 rounded-2xl shadow-2xl shadow-black/80 p-3 space-y-2">
+      <div className={`bg-zinc-950/95 backdrop-blur-xl border rounded-2xl shadow-2xl shadow-black/80 p-3 space-y-2 transition-all ${
+        isPlaying ? 'border-rose-500 shadow-rose-950/80 ring-2 ring-rose-500/30' : 'border-zinc-800'
+      }`}>
         {/* Top Navigation Controls: Back & Close */}
         <div className="flex items-center justify-between gap-2 pb-1 border-b border-zinc-800/80">
           <button
@@ -193,10 +195,27 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             <span>Back</span>
           </button>
 
-          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1">
-            <Volume2 className="w-3 h-3 text-rose-400" />
-            {isBuffering ? 'Naglo-load...' : isPlaying ? 'Nagpe-play' : 'Naka-pause'}
-          </span>
+          {/* Animated Glowing Soundwaves */}
+          <div className="flex items-center gap-1 h-4 px-2">
+            {[1, 2, 3, 4, 5, 6].map((bar) => (
+              <span
+                key={bar}
+                className={`w-1 rounded-full transition-all ${
+                  isPlaying
+                    ? 'bg-gradient-to-t from-rose-500 to-amber-400 animate-pulse'
+                    : 'bg-zinc-700 h-1'
+                }`}
+                style={
+                  isPlaying
+                    ? {
+                        height: `${Math.max(25, (bar * 17) % 100)}%`,
+                        animationDuration: `${0.35 + (bar * 0.1)}s`,
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </div>
 
           <button
             type="button"
@@ -211,12 +230,19 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
         {/* Story Info + Play/Pause */}
         <div className="flex items-center gap-3">
-          <img
-            src={currentStory.coverImageUrl || defaultStoryCover}
-            alt={currentStory.title}
-            referrerPolicy="no-referrer"
-            className="w-11 h-11 rounded-xl object-cover border border-zinc-800 shrink-0"
-          />
+          <div className="relative shrink-0">
+            <img
+              src={currentStory.coverImageUrl || defaultStoryCover}
+              alt={currentStory.title}
+              referrerPolicy="no-referrer"
+              className={`w-11 h-11 rounded-xl object-cover border transition-all ${
+                isPlaying ? 'border-rose-500 ring-2 ring-rose-500/50 shadow-lg shadow-rose-900/50' : 'border-zinc-800'
+              }`}
+            />
+            {isPlaying && (
+              <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-rose-500 rounded-full animate-ping" />
+            )}
+          </div>
 
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-zinc-100 truncate">{currentStory.title}</div>
@@ -229,7 +255,11 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           <button
             type="button"
             onClick={() => setIsPlaying(!isPlaying)}
-            className="w-10 h-10 rounded-full bg-gradient-to-tr from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white flex items-center justify-center shadow-lg shrink-0 transition-transform active:scale-95"
+            className={`w-10 h-10 rounded-full flex items-center justify-center shadow-lg shrink-0 transition-transform active:scale-95 ${
+              isPlaying
+                ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/60 ring-4 ring-rose-500/30'
+                : 'bg-gradient-to-tr from-rose-600 to-amber-600 text-white'
+            }`}
             aria-label={isPlaying ? 'I-pause' : 'I-play'}
           >
             {isPlaying ? (

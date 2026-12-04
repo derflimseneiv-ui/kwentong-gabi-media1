@@ -1,5 +1,5 @@
 import React from 'react';
-import { Radio, Flame, Wallet, ShieldAlert, ArrowLeft, LogIn, Bell, User } from 'lucide-react';
+import { Radio, Flame, Wallet, ShieldAlert, ArrowLeft, LogIn, Bell, User, MessageSquare } from 'lucide-react';
 import { UserProfile } from '../types';
 
 interface NavigationProps {
@@ -31,6 +31,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   const navItems = [
     { id: 'feed', label: 'Feed', icon: Radio },
     { id: 'mature', label: '18+ Vault', icon: Flame, badge: 'Hot' },
+    { id: 'messenger', label: 'Messenger', icon: MessageSquare },
     { id: 'profile', label: 'My Posts', icon: User },
     {
       id: 'wallet',

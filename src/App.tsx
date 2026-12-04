@@ -29,6 +29,7 @@ import { CreatorProfileModal } from './components/CreatorProfileModal';
 import { CommentsModal } from './components/CommentsModal';
 import { ShareModal } from './components/ShareModal';
 import { AdminChatModal } from './components/AdminChatModal';
+import { DirectMessengerView } from './components/DirectMessengerView';
 import {
   fetchSupabaseStories,
   insertSupabaseStory,
@@ -557,9 +558,6 @@ export default function App() {
     }
 
     if (user.credits >= safePrice) {
-      const isSelfUnlock = user.id === story.creatorId;
-      const creatorShare = !isSelfUnlock ? Math.floor(safePrice * 0.5) : 0;
-
       setUser((prev) => ({
         ...prev,
         credits: prev.credits - safePrice,
@@ -577,9 +575,6 @@ export default function App() {
                 ? u.unlockedStoryIds
                 : [...u.unlockedStoryIds, story.id],
             };
-          }
-          if (creatorShare > 0 && u.id === story.creatorId) {
-            return { ...u, earnings: (u.earnings ?? 0) + creatorShare };
           }
           return u;
         })
@@ -1149,6 +1144,14 @@ export default function App() {
             adBanners={MOCK_AD_BANNERS}
             onRefresh={() => syncWithSupabase(true)}
             isSyncing={isSyncing}
+          />
+        )}
+
+        {currentTab === 'messenger' && (
+          <DirectMessengerView
+            currentUser={user}
+            usersList={usersList}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
           />
         )}
 
