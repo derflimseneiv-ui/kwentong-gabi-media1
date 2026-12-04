@@ -1,0 +1,6 @@
+{
+  "name": "KwentongGabi",
+  "description": "Pinoy Late-Night Audio Stories & Voice Confessions",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,264 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Pause, Play, Volume2, X } from 'lucide-react';
+import { AudioStory } from '../types';
+import defaultStoryCover from '../assets/images/default_story_reader_1796286475267.jpg';
+
+interface AudioPlayerProps {
+  currentStory: AudioStory | null;
+  isPlaying: boolean;
+  setIsPlaying: (playing: boolean) => void;
+  onTimeProgress?: (currentTime: number, duration: number) => void;
+  onBack?: () => void;
+  onClose?: () => void;
+}
+
+function formatTime(secs: number): string {
+  if (!Number.isFinite(secs) || secs < 0) return '0:00';
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+export const AudioPlayer: React.FC<AudioPlayerProps> = ({
+  currentStory,
+  isPlaying,
+  setIsPlaying,
+  onTimeProgress,
+  onBack,
+  onClose,
+}) => {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPlaybackError(null);
+    setCurrentTime(0);
+    setDuration(0);
+
+    if (!currentStory || !audioRef.current) return;
+    if (!currentStory.audioUrl) {
+      audioRef.current.removeAttribute('src');
+      setIsPlaying(false);
+      return;
+    }
+
+    audioRef.current.src = currentStory.audioUrl;
+    audioRef.current.load();
+
+    if (isPlaying) {
+      setIsBuffering(true);
+      audioRef.current
+        .play()
+        .then(() => setIsBuffering(false))
+        .catch((err) => {
+          console.warn('Audio play error:', err);
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setPlaybackError('Hindi ma-stream ang audio sa ngayon.');
+        });
+    }
+  }, [currentStory?.id, currentStory?.audioUrl]);
+
+  useEffect(() => {
+    if (!audioRef.current || !currentStory?.audioUrl) return;
+    if (isPlaying) {
+      audioRef.current
+        .play()
+        .then(() => setPlaybackError(null))
+        .catch((err) => {
+          console.warn('Audio play error:', err);
+          setIsPlaying(false);
+        });
+    } else {
+      audioRef.current.pause();
+    }
+  }, [isPlaying, currentStory?.audioUrl]);
+
+  // Mobile background & lock-screen playback support via Media Session API
+  useEffect(() => {
+    if (!currentStory || typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return;
+    }
+
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: currentStory.title,
+        artist: currentStory.creatorName,
+        album: 'KwentongGabi',
+        artwork: [
+          {
+            src: currentStory.coverImageUrl || defaultStoryCover,
+            sizes: '512x512',
+            type: 'image/jpeg',
+          },
+        ],
+      });
+
+      navigator.mediaSession.setActionHandler('play', () => setIsPlaying(true));
+      navigator.mediaSession.setActionHandler('pause', () => setIsPlaying(false));
+      navigator.mediaSession.setActionHandler('seekbackward', () => {
+        if (audioRef.current) {
+          audioRef.current.currentTime = Math.max(0, audioRef.current.currentTime - 10);
+        }
+      });
+      navigator.mediaSession.setActionHandler('seekforward', () => {
+        if (audioRef.current) {
+          audioRef.current.currentTime = Math.min(
+            audioRef.current.duration || 0,
+            audioRef.current.currentTime + 10
+          );
+        }
+      });
+    } catch {
+      // Ignore MediaSession unsupported action errors
+    }
+  }, [currentStory, setIsPlaying]);
+
+  const handleTimeUpdate = () => {
+    if (!audioRef.current) return;
+    const ct = audioRef.current.currentTime;
+    const dur = Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 0;
+    setCurrentTime(ct);
+    if (dur > 0) setDuration(dur);
+    if (onTimeProgress) {
+      onTimeProgress(ct, dur || 120);
+    }
+  };
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextTime = Number(e.target.value);
+    if (audioRef.current && Number.isFinite(nextTime)) {
+      audioRef.current.currentTime = nextTime;
+      setCurrentTime(nextTime);
+    }
+  };
+
+  const handleClose = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setIsPlaying(false);
+    onClose?.();
+  };
+
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+    } else {
+      handleClose();
+    }
+  };
+
+  if (!currentStory) return null;
+
+  const totalSecs = duration > 0 ? duration : 0;
+
+  return (
+    <div className="fixed bottom-20 inset-x-3 sm:inset-x-auto sm:right-5 sm:w-96 z-40">
+      <audio
+        ref={audioRef}
+        preload="metadata"
+        playsInline
+        onLoadedMetadata={() => {
+          if (audioRef.current && Number.isFinite(audioRef.current.duration)) {
+            setDuration(audioRef.current.duration);
+          }
+          setIsBuffering(false);
+        }}
+        onWaiting={() => setIsBuffering(true)}
+        onPlaying={() => setIsBuffering(false)}
+        onTimeUpdate={handleTimeUpdate}
+        onEnded={() => setIsPlaying(false)}
+        onError={() => {
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setPlaybackError('Hindi ma-load ang audio stream.');
+        }}
+      />
+
+      <div className="bg-zinc-950/95 backdrop-blur-xl border border-rose-500/40 rounded-2xl shadow-2xl shadow-black/80 p-3 space-y-2">
+        {/* Top Navigation Controls: Back & Close */}
+        <div className="flex items-center justify-between gap-2 pb-1 border-b border-zinc-800/80">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-[11px] font-semibold text-zinc-200 flex items-center gap-1 transition-colors"
+            title="Bumalik sa Feed"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-rose-400" />
+            <span>Back</span>
+          </button>
+
+          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1">
+            <Volume2 className="w-3 h-3 text-rose-400" />
+            {isBuffering ? 'Naglo-load...' : isPlaying ? 'Nagpe-play' : 'Naka-pause'}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleClose}
+            className="p-1 bg-zinc-900 hover:bg-rose-600/20 border border-zinc-800 hover:border-rose-500/40 rounded-lg text-zinc-400 hover:text-rose-300 transition-colors"
+            aria-label="Isara ang player"
+            title="Isara ang player"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Story Info + Play/Pause */}
+        <div className="flex items-center gap-3">
+          <img
+            src={currentStory.coverImageUrl || defaultStoryCover}
+            alt={currentStory.title}
+            referrerPolicy="no-referrer"
+            className="w-11 h-11 rounded-xl object-cover border border-zinc-800 shrink-0"
+          />
+
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-zinc-100 truncate">{currentStory.title}</div>
+            <div className="text-[11px] text-zinc-400 truncate">{currentStory.creatorName}</div>
+            {playbackError && (
+              <div className="text-[10px] text-rose-400 truncate">{playbackError}</div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsPlaying(!isPlaying)}
+            className="w-10 h-10 rounded-full bg-gradient-to-tr from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white flex items-center justify-center shadow-lg shrink-0 transition-transform active:scale-95"
+            aria-label={isPlaying ? 'I-pause' : 'I-play'}
+          >
+            {isPlaying ? (
+              <Pause className="w-4 h-4 fill-current" />
+            ) : (
+              <Play className="w-4 h-4 fill-current ml-0.5" />
+            )}
+          </button>
+        </div>
+
+        {/* Scrubber & Time */}
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono text-zinc-400 w-9 text-right">
+            {formatTime(currentTime)}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={totalSecs > 0 ? totalSecs : 100}
+            value={Math.min(currentTime, totalSecs > 0 ? totalSecs : 100)}
+            disabled={totalSecs <= 0}
+            onChange={handleSeek}
+            className="flex-1 h-1.5 accent-rose-500 bg-zinc-800 rounded-lg cursor-pointer"
+          />
+          <span className="text-[10px] font-mono text-zinc-400 w-9">
+            {totalSecs > 0 ? formatTime(totalSecs) : currentStory.duration}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
