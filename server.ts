@@ -353,6 +353,49 @@ async function startServer() {
     }
   });
 
+  app.delete('/api/supabase/profiles/:id', async (req: Request, res: Response) => {
+    const { client, error } = getSupabaseAdminClient();
+    if (!client) {
+      res.status(503).json({ success: false, error });
+      return;
+    }
+
+    try {
+      const targetId = String(req.params.id || '').trim();
+      const adminId = String(req.body?.adminId || '').trim();
+      if (!targetId || !adminId) {
+        res.status(400).json({ success: false, error: 'Missing targetId or adminId.' });
+        return;
+      }
+
+      const { data: adminProfile } = await client
+        .from('profiles')
+        .select('id, is_admin')
+        .eq('id', adminId)
+        .maybeSingle();
+
+      if (!adminProfile?.is_admin) {
+        res.status(403).json({ success: false, error: 'Admin lamang ang may pahintulot magtanggal ng account.' });
+        return;
+      }
+
+      if (targetId === 'user_owner_flimzkie' || targetId === adminId) {
+        res.status(400).json({ success: false, error: 'Hindi pwedeng i-delete ang Owner account.' });
+        return;
+      }
+
+      const { error: delErr } = await client.from('profiles').delete().eq('id', targetId);
+      if (delErr) {
+        res.status(400).json({ success: false, error: delErr.message });
+        return;
+      }
+
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Delete profile error.' });
+    }
+  });
+
   app.post('/api/supabase/auth/lookup', async (req: Request, res: Response) => {
     const { client, error } = getSupabaseAdminClient();
     if (!client) {
@@ -367,19 +410,25 @@ async function startServer() {
         return;
       }
 
-      let { data: match } = await client
+      const { data: nameMatches } = await client
         .from('profiles')
         .select('*')
         .ilike('name', identifier)
-        .maybeSingle();
+        .order('is_admin', { ascending: false })
+        .order('created_at', { ascending: true })
+        .limit(1);
+
+      let match = nameMatches && nameMatches.length > 0 ? nameMatches[0] : null;
 
       if (!match) {
-        const { data: emailMatch } = await client
+        const { data: emailMatches } = await client
           .from('profiles')
           .select('*')
           .ilike('email', identifier)
-          .maybeSingle();
-        match = emailMatch;
+          .order('is_admin', { ascending: false })
+          .order('created_at', { ascending: true })
+          .limit(1);
+        match = emailMatches && emailMatches.length > 0 ? emailMatches[0] : null;
       }
 
       if (!match) {
@@ -420,25 +469,25 @@ async function startServer() {
         return;
       }
 
-      const { data: dupName } = await client
+      const { data: dupNames } = await client
         .from('profiles')
         .select('id')
         .ilike('name', cleanName)
-        .maybeSingle();
+        .limit(1);
 
-      if (dupName) {
+      if (dupNames && dupNames.length > 0) {
         res.status(400).json({ success: false, error: 'May gumagamit na ng username na ito. Pumili ng iba o mag-Log In.' });
         return;
       }
 
       if (cleanEmail) {
-        const { data: dupEmail } = await client
+        const { data: dupEmails } = await client
           .from('profiles')
           .select('id')
           .ilike('email', cleanEmail)
-          .maybeSingle();
+          .limit(1);
 
-        if (dupEmail) {
+        if (dupEmails && dupEmails.length > 0) {
           res.status(400).json({ success: false, error: 'May nakarehistro nang account gamit ang email na ito. Mag-Log In na lamang.' });
           return;
         }

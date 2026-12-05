@@ -330,19 +330,25 @@ export async function lookupSupabaseProfile(identifier: string): Promise<UserPro
   if (!client) return null;
 
   try {
-    let { data: match } = await client
+    const { data: nameMatches } = await client
       .from('profiles')
       .select('*')
       .ilike('name', clean)
-      .maybeSingle();
+      .order('is_admin', { ascending: false })
+      .order('created_at', { ascending: true })
+      .limit(1);
+
+    let match = nameMatches && nameMatches.length > 0 ? nameMatches[0] : null;
 
     if (!match && clean.includes('@')) {
-      const { data: emailMatch } = await client
+      const { data: emailMatches } = await client
         .from('profiles')
         .select('*')
         .ilike('email', clean)
-        .maybeSingle();
-      match = emailMatch;
+        .order('is_admin', { ascending: false })
+        .order('created_at', { ascending: true })
+        .limit(1);
+      match = emailMatches && emailMatches.length > 0 ? emailMatches[0] : null;
     }
 
     if (!match) return null;
@@ -367,6 +373,33 @@ export async function lookupSupabaseProfile(identifier: string): Promise<UserPro
     console.warn('Supabase lookup error:', err);
     return null;
   }
+}
+
+export async function deleteSupabaseProfile(
+  targetUserId: string,
+  adminId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const apiRes = await fetch(`/api/supabase/profiles/${encodeURIComponent(targetUserId)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminId }),
+    });
+    if (apiRes.status !== 503) {
+      const json = await apiRes.json().catch(() => ({}));
+      if (apiRes.ok && json.success) {
+        return { success: true };
+      }
+      return { success: false, error: json.error || `Delete failed (HTTP ${apiRes.status})` };
+    }
+  } catch {
+    // Fallback
+  }
+
+  const client = getSupabaseClient();
+  if (!client) return { success: false, error: 'No Supabase client' };
+  const { error } = await client.from('profiles').delete().eq('id', targetUserId);
+  return error ? { success: false, error: error.message } : { success: true };
 }
 
 export async function registerSupabaseProfile(
@@ -415,24 +448,24 @@ export async function registerSupabaseProfile(
 
   try {
     // Check duplicates
-    const { data: dupName } = await client
+    const { data: dupNames } = await client
       .from('profiles')
       .select('id')
       .ilike('name', profile.name.trim())
-      .maybeSingle();
+      .limit(1);
 
-    if (dupName) {
+    if (dupNames && dupNames.length > 0) {
       return { success: false, error: 'May gumagamit na ng username na ito. Mag-Log In o pumili ng iba.' };
     }
 
     if (profile.email) {
-      const { data: dupEmail } = await client
+      const { data: dupEmails } = await client
         .from('profiles')
         .select('id')
         .ilike('email', profile.email.trim())
-        .maybeSingle();
+        .limit(1);
 
-      if (dupEmail) {
+      if (dupEmails && dupEmails.length > 0) {
         return { success: false, error: 'May nakarehistro nang account gamit ang email na ito. Mag-Log In na lamang.' };
       }
     }

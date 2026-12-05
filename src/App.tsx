@@ -41,6 +41,7 @@ import {
   insertSupabasePayoutRequest,
   fetchSupabaseProfiles,
   upsertSupabaseProfile,
+  deleteSupabaseProfile,
   fetchSupabaseNotifications,
   deleteSupabaseStory,
   approveSupabaseCreditRequest,
@@ -1038,12 +1039,18 @@ export default function App() {
     }
   };
 
-  const handleDeleteUser = (userId: string) => {
+  const handleDeleteUser = async (userId: string) => {
     if (!user.isAdmin) {
-      showToast('Admin lamang ang pwedeng magtanggal ng account.');
+      showToast('Admin lamang ang pwedeng magtanggal ng account.', 5000, 'error');
       return;
     }
     setUsersList((prev) => prev.filter((u) => u.id !== userId));
+    const res = await deleteSupabaseProfile(userId, user.id);
+    if (!res.success && res.error) {
+      showToast(`Supabase Error sa pag-delete ng account: ${res.error}`, 6000, 'error');
+    } else {
+      showToast('Natanggal na ang account sa Supabase.');
+    }
   };
 
   const handlePostStory = async (newStory: Partial<AudioStory>): Promise<boolean> => {
