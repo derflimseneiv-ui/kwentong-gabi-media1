@@ -1408,23 +1408,43 @@ export default function App() {
         onClose={() => setIsAuthModalOpen(false)}
         currentUser={user}
         usersList={usersList}
+        onOpenAdminDashboard={() => {
+          setCurrentTab('admin');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onLogin={(loggedInUser) => {
-          setUser(loggedInUser);
+          const { passwordHash: _ph, passwordSalt: _ps, ...cleanUser } = loggedInUser;
+          setUser(cleanUser);
           setUsersList((prev) => {
-            const index = prev.findIndex((u) => u.id === loggedInUser.id);
+            const filtered = cleanUser.isAdmin
+              ? prev.filter(
+                  (u) => u.id === cleanUser.id || u.name.trim().toLowerCase() !== 'derfflim'
+                )
+              : prev;
+            const index = filtered.findIndex((u) => u.id === cleanUser.id);
             if (index >= 0) {
-              const updated = [...prev];
-              updated[index] = { ...updated[index], ...loggedInUser };
+              const updated = [...filtered];
+              updated[index] = { ...updated[index], ...cleanUser };
               return updated;
             }
-            return [loggedInUser, ...prev];
+            return [cleanUser, ...filtered];
           });
-          upsertSupabaseProfile(loggedInUser);
-          showToast(`Naka-log in bilang ${loggedInUser.name}!`);
+          if (cleanUser.isAdmin) {
+            setCurrentTab('admin');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          showToast(
+            cleanUser.isAdmin
+              ? `Naka-log in bilang Owner/Admin (${cleanUser.name})!`
+              : `Naka-log in bilang ${cleanUser.name}!`
+          );
         }}
         onLogout={() => {
           setUser(INITIAL_USER);
           safeRemoveItem(CURRENT_USER_STORAGE_KEY);
+          if (currentTab === 'admin') {
+            setCurrentTab('feed');
+          }
           showToast('Naka-log out na.');
         }}
       />

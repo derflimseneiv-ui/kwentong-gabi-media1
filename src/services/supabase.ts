@@ -402,36 +402,68 @@ export async function deleteSupabaseProfile(
   return error ? { success: false, error: error.message } : { success: true };
 }
 
+function mapRowToUserProfile(row: any): UserProfile {
+  return {
+    id: String(row.id),
+    name: row.name || 'Listener',
+    email: row.email || undefined,
+    avatar:
+      row.avatar ||
+      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+    credits: row.credits ?? 0,
+    earnings: row.earnings ?? 0,
+    isCreator: !!row.is_creator,
+    creatorStatus: row.creator_status || 'none',
+    referralCode: row.referral_code || 'GABI2026',
+    referralCount: row.referral_count ?? 0,
+    unlockedStoryIds: Array.isArray(row.unlocked_story_ids) ? row.unlocked_story_ids : ['story_01'],
+    isAdmin: !!row.is_admin,
+    passwordHash: row.password_hash || undefined,
+    passwordSalt: row.password_salt || undefined,
+  };
+}
+
+export async function loginSupabaseProfile(
+  identifier: string,
+  password: string
+): Promise<{ success: boolean; profile?: UserProfile; error?: string; notFound?: boolean; fallbackRequired?: boolean }> {
+  try {
+    const apiRes = await fetch('/api/supabase/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: identifier.trim(), password }),
+    });
+    if (apiRes.status === 503) {
+      return { success: false, fallbackRequired: true };
+    }
+    const json = await apiRes.json().catch(() => ({}));
+    if (apiRes.ok && json.success && json.profile) {
+      return { success: true, profile: mapRowToUserProfile(json.profile) };
+    }
+    return {
+      success: false,
+      notFound: Boolean(json.notFound),
+      error: json.error || `Login failed (HTTP ${apiRes.status})`,
+    };
+  } catch {
+    return { success: false, fallbackRequired: true };
+  }
+}
+
 export async function registerSupabaseProfile(
-  profile: UserProfile
+  profile: UserProfile,
+  password?: string
 ): Promise<{ success: boolean; error?: string; profile?: UserProfile }> {
   try {
     const apiRes = await fetch('/api/supabase/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profile }),
+      body: JSON.stringify({ profile, password }),
     });
     if (apiRes.status !== 503) {
       const json = await apiRes.json().catch(() => ({}));
       if (apiRes.ok && json.success && json.profile) {
-        const row = json.profile;
-        const mapped: UserProfile = {
-          id: String(row.id),
-          name: row.name,
-          email: row.email || undefined,
-          avatar: row.avatar,
-          credits: row.credits ?? 0,
-          earnings: row.earnings ?? 0,
-          isCreator: !!row.is_creator,
-          creatorStatus: row.creator_status || 'none',
-          referralCode: row.referral_code || 'GABI2026',
-          referralCount: row.referral_count ?? 0,
-          unlockedStoryIds: Array.isArray(row.unlocked_story_ids) ? row.unlocked_story_ids : ['story_01'],
-          isAdmin: !!row.is_admin,
-          passwordHash: row.password_hash || undefined,
-          passwordSalt: row.password_salt || undefined,
-        };
-        return { success: true, profile: mapped };
+        return { success: true, profile: mapRowToUserProfile(json.profile) };
       }
       if (!apiRes.ok && json.error) {
         return { success: false, error: json.error };
@@ -470,7 +502,7 @@ export async function registerSupabaseProfile(
       }
     }
 
-    const { data, error } = await client
+    const { error } = await client
       .from('profiles')
       .insert({
         id: profile.id,
@@ -491,7 +523,8 @@ export async function registerSupabaseProfile(
       return { success: false, error: error.message };
     }
 
-    return { success: true, profile };
+    const { passwordHash: _ph, passwordSalt: _ps, ...cleanProfile } = profile;
+    return { success: true, profile: cleanProfile };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to register account.' };
   }

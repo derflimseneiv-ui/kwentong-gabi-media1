@@ -38,6 +38,12 @@ export default defineConfig(() => {
             },
           ],
         },
+        workbox: {
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          navigateFallbackDenylist: [/^\/api\//],
+        },
         devOptions: {
           enabled: true,
           type: 'module',

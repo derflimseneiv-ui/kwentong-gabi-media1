@@ -93,6 +93,44 @@ function getR2Config() {
   };
 }
 
+const OWNER_ALIASES = new Set([
+  'derfflim',
+  'derflim',
+  'flimzkie',
+  'derflimsenein@gmaill.com',
+  'derflimsenein@gmail.com',
+  'derflimseneiv@gmail.com',
+  'derflimseneiv@gmaill.com',
+]);
+
+const DEFAULT_OWNER_PROFILE_ID = 'user_owner_flimzkie';
+const DEFAULT_OWNER_SALT = '782cb20fb2ce2224c1952160';
+const DEFAULT_OWNER_HASH = '5407aa4af6b0d1e6e6834060615f94a49f9b3bd02d0c5ca631cf87b60cc02067';
+
+function verifySaltedSha256(password: string, salt: string, expectedHexHash: string): boolean {
+  try {
+    if (!salt || !expectedHexHash || !/^[0-9a-f]+$/i.test(expectedHexHash)) return false;
+    const computedHex = crypto.createHash('sha256').update(`${salt}:${password}`).digest('hex');
+    const a = Buffer.from(computedHex, 'hex');
+    const b = Buffer.from(expectedHexHash.toLowerCase(), 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+function verifyPlainSecretEqual(candidate: string, secret: string): boolean {
+  const a = crypto.createHash('sha256').update(candidate).digest();
+  const b = crypto.createHash('sha256').update(secret).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function sanitizeProfileRow(row: any) {
+  if (!row || typeof row !== 'object') return row;
+  const { password_hash: _ph, password_salt: _ps, ...safeRow } = row;
+  return safeRow;
+}
+
 let cachedSupabaseAdmin: SupabaseClient | null = null;
 let cachedSupabaseKey = '';
 
@@ -293,7 +331,7 @@ async function startServer() {
         return;
       }
 
-      res.json({ success: true, data: data || [] });
+      res.json({ success: true, data: (data || []).map(sanitizeProfileRow) });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to fetch profiles.' });
     }
@@ -317,10 +355,20 @@ async function startServer() {
         id: String(p.id),
         name: String(p.name || 'Listener').trim(),
         avatar: String(p.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'),
-        referral_code: p.referralCode || p.referral_code || null,
-        unlocked_story_ids: Array.isArray(p.unlockedStoryIds || p.unlocked_story_ids) ? (p.unlockedStoryIds || p.unlocked_story_ids) : ['story_01'],
         updated_at: new Date().toISOString(),
       };
+
+      if (typeof p.referralCode === 'string' && p.referralCode.trim()) {
+        payload.referral_code = p.referralCode.trim();
+      } else if (typeof p.referral_code === 'string' && p.referral_code.trim()) {
+        payload.referral_code = p.referral_code.trim();
+      }
+
+      if (Array.isArray(p.unlockedStoryIds)) {
+        payload.unlocked_story_ids = p.unlockedStoryIds;
+      } else if (Array.isArray(p.unlocked_story_ids)) {
+        payload.unlocked_story_ids = p.unlocked_story_ids;
+      }
 
       if (typeof p.email === 'string' && p.email.trim()) {
         payload.email = p.email.trim().toLowerCase();
@@ -347,7 +395,7 @@ async function startServer() {
         return;
       }
 
-      res.json({ success: true, profile: data });
+      res.json({ success: true, profile: sanitizeProfileRow(data) });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to upsert profile.' });
     }
@@ -436,9 +484,161 @@ async function startServer() {
         return;
       }
 
-      res.json({ success: true, profile: match });
+      res.json({ success: true, profile: sanitizeProfileRow(match) });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Lookup error.' });
+    }
+  });
+
+  app.post('/api/supabase/auth/login', async (req: Request, res: Response) => {
+    const { client, error } = getSupabaseAdminClient();
+    if (!client) {
+      res.status(503).json({ success: false, error });
+      return;
+    }
+
+    try {
+      const identifier = String(req.body?.identifier || '').trim();
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+      if (!identifier || !password) {
+        res.status(400).json({ success: false, error: 'Ilagay ang iyong Username/Email at Password.' });
+        return;
+      }
+
+      const lower = identifier.toLowerCase();
+      if (OWNER_ALIASES.has(lower)) {
+        const { data: byId } = await client
+          .from('profiles')
+          .select('*')
+          .eq('id', DEFAULT_OWNER_PROFILE_ID)
+          .maybeSingle();
+
+        let ownerRow = byId;
+        if (!ownerRow) {
+          const { data: adminRows } = await client
+            .from('profiles')
+            .select('*')
+            .eq('is_admin', true)
+            .limit(1);
+          ownerRow = adminRows && adminRows.length > 0 ? adminRows[0] : null;
+        }
+
+        const envAdminPassword = (process.env.ADMIN_PASSWORD || '').trim();
+        const matchesEnvPassword = envAdminPassword ? verifyPlainSecretEqual(password, envAdminPassword) : false;
+        const matchesDbHash = Boolean(
+          ownerRow?.password_hash &&
+            ownerRow?.password_salt &&
+            verifySaltedSha256(password, ownerRow.password_salt, ownerRow.password_hash)
+        );
+        const matchesDefaultHash = verifySaltedSha256(password, DEFAULT_OWNER_SALT, DEFAULT_OWNER_HASH);
+
+        if (!matchesEnvPassword && !matchesDbHash && !matchesDefaultHash) {
+          res.status(401).json({ success: false, error: 'Maling Owner password. Pakisubukang muli.' });
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+        const syncedPayload = {
+          id: ownerRow?.id || DEFAULT_OWNER_PROFILE_ID,
+          name: 'derfflim',
+          email: 'derflimsenein@gmaill.com',
+          avatar:
+            ownerRow?.avatar ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+          credits: Math.max(9999, Number(ownerRow?.credits ?? 9999)),
+          earnings: Number(ownerRow?.earnings ?? 0),
+          is_creator: true,
+          creator_status: 'approved',
+          referral_code: ownerRow?.referral_code || 'FLIMZKIE2026',
+          referral_count: Math.max(99, Number(ownerRow?.referral_count ?? 99)),
+          unlocked_story_ids:
+            Array.isArray(ownerRow?.unlocked_story_ids) && ownerRow.unlocked_story_ids.length > 0
+              ? ownerRow.unlocked_story_ids
+              : ['story_01', 'story_02', 'story_03', 'story_04', 'story_05', 'story_06'],
+          is_admin: true,
+          password_hash: ownerRow?.password_hash || DEFAULT_OWNER_HASH,
+          password_salt: ownerRow?.password_salt || DEFAULT_OWNER_SALT,
+          updated_at: nowIso,
+        };
+
+        const { data: savedOwner, error: upsertErr } = await client
+          .from('profiles')
+          .upsert(syncedPayload, { onConflict: 'id' })
+          .select('*')
+          .maybeSingle();
+
+        if (upsertErr) {
+          res.status(400).json({ success: false, error: upsertErr.message });
+          return;
+        }
+
+        res.json({ success: true, profile: sanitizeProfileRow(savedOwner || syncedPayload) });
+        return;
+      }
+
+      const { data: nameMatches } = await client
+        .from('profiles')
+        .select('*')
+        .ilike('name', identifier)
+        .order('is_admin', { ascending: false })
+        .order('created_at', { ascending: true })
+        .limit(1);
+
+      let match = nameMatches && nameMatches.length > 0 ? nameMatches[0] : null;
+
+      if (!match) {
+        const { data: emailMatches } = await client
+          .from('profiles')
+          .select('*')
+          .ilike('email', identifier)
+          .order('is_admin', { ascending: false })
+          .order('created_at', { ascending: true })
+          .limit(1);
+        match = emailMatches && emailMatches.length > 0 ? emailMatches[0] : null;
+      }
+
+      if (!match) {
+        res.status(404).json({
+          success: false,
+          notFound: true,
+          error: `Walang nahanap na account para sa "${identifier}". Pindutin ang "Sign Up (Gumawa)" tab sa itaas para makagawa ng bagong account.`,
+        });
+        return;
+      }
+
+      if (match.password_hash && match.password_salt) {
+        if (!verifySaltedSha256(password, match.password_salt, match.password_hash)) {
+          res.status(401).json({ success: false, error: 'Maling password. Pakisuri at subukang muli.' });
+          return;
+        }
+        res.json({ success: true, profile: sanitizeProfileRow(match) });
+        return;
+      }
+
+      if (match.is_admin) {
+        res.status(401).json({ success: false, error: 'Maling Admin password.' });
+        return;
+      }
+
+      // Claim legacy non-admin profile without a password yet
+      const newSalt = crypto.randomBytes(12).toString('hex');
+      const newHash = crypto.createHash('sha256').update(`${newSalt}:${password}`).digest('hex');
+      const { data: claimed, error: claimErr } = await client
+        .from('profiles')
+        .update({ password_hash: newHash, password_salt: newSalt, updated_at: new Date().toISOString() })
+        .eq('id', match.id)
+        .select('*')
+        .maybeSingle();
+
+      if (claimErr) {
+        res.status(400).json({ success: false, error: claimErr.message });
+        return;
+      }
+
+      res.json({ success: true, profile: sanitizeProfileRow(claimed || match) });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Login error.' });
     }
   });
 
@@ -459,12 +659,7 @@ async function startServer() {
         return;
       }
 
-      if (
-        cleanName.toLowerCase() === 'derfflim' ||
-        cleanName.toLowerCase() === 'flimzkie' ||
-        cleanEmail === 'derflimsenein@gmaill.com' ||
-        cleanEmail === 'derflimseneiv@gmail.com'
-      ) {
+      if (OWNER_ALIASES.has(cleanName.toLowerCase()) || OWNER_ALIASES.has(cleanEmail)) {
         res.status(400).json({ success: false, error: 'Nakareserba ang Owner account. Gamitin ang Log In tab.' });
         return;
       }
@@ -493,6 +688,14 @@ async function startServer() {
         }
       }
 
+      const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+      let finalSalt = p.passwordSalt || p.password_salt || null;
+      let finalHash = p.passwordHash || p.password_hash || null;
+      if (rawPassword) {
+        finalSalt = crypto.randomBytes(12).toString('hex');
+        finalHash = crypto.createHash('sha256').update(`${finalSalt}:${rawPassword}`).digest('hex');
+      }
+
       const id = String(p.id || `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
       const payload = {
         id,
@@ -507,8 +710,8 @@ async function startServer() {
         referral_count: 0,
         unlocked_story_ids: Array.isArray(p.unlockedStoryIds || p.unlocked_story_ids) ? (p.unlockedStoryIds || p.unlocked_story_ids) : ['story_01'],
         is_admin: false,
-        password_hash: p.passwordHash || p.password_hash || null,
-        password_salt: p.passwordSalt || p.password_salt || null,
+        password_hash: finalHash,
+        password_salt: finalSalt,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -524,7 +727,7 @@ async function startServer() {
         return;
       }
 
-      res.json({ success: true, profile: inserted });
+      res.json({ success: true, profile: sanitizeProfileRow(inserted) });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Registration error.' });
     }

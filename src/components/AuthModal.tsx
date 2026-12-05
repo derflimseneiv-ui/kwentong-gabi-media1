@@ -1,9 +1,39 @@
 import React, { useState } from 'react';
-import { User, Lock, Mail, X, LogIn, UserPlus, AlertCircle, ShieldCheck, Check, Sparkles, Tag } from 'lucide-react';
+import {
+  User,
+  Lock,
+  Mail,
+  X,
+  LogIn,
+  UserPlus,
+  AlertCircle,
+  ShieldCheck,
+  Check,
+  Sparkles,
+  Tag,
+  Eye,
+  EyeOff,
+  ShieldAlert,
+} from 'lucide-react';
 import { UserProfile } from '../types';
 import { OWNER_PROFILE } from '../data/mockData';
 import { generateSalt, hashPassword } from '../utils/security';
-import { lookupSupabaseProfile, registerSupabaseProfile, upsertSupabaseProfile } from '../services/supabase';
+import {
+  loginSupabaseProfile,
+  lookupSupabaseProfile,
+  registerSupabaseProfile,
+  upsertSupabaseProfile,
+} from '../services/supabase';
+
+const OWNER_ALIASES = new Set([
+  'derfflim',
+  'derflim',
+  'flimzkie',
+  'derflimsenein@gmaill.com',
+  'derflimsenein@gmail.com',
+  'derflimseneiv@gmail.com',
+  'derflimseneiv@gmaill.com',
+]);
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -12,6 +42,7 @@ interface AuthModalProps {
   usersList: UserProfile[];
   onLogin: (user: UserProfile) => void;
   onLogout: () => void;
+  onOpenAdminDashboard?: () => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -21,15 +52,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   usersList,
   onLogin,
   onLogout,
+  onOpenAdminDashboard,
 }) => {
   const [isSignUp, setIsSignUp] = useState(false);
   // Log In fields
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   // Sign Up fields
   const [signUpName, setSignUpName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
+  const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [signUpReferral, setSignUpReferral] = useState('');
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -43,9 +77,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const resetForm = () => {
     setLoginIdentifier('');
     setLoginPassword('');
+    setShowLoginPassword(false);
     setSignUpName('');
     setSignUpEmail('');
     setSignUpPassword('');
+    setShowSignUpPassword(false);
     setSignUpReferral('');
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -70,82 +106,100 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setIsSubmitting(true);
     try {
+      // 1. Primary path: verify credentials securely on the backend server
+      const serverLogin = await loginSupabaseProfile(identifier, password);
+      if (serverLogin.success && serverLogin.profile) {
+        onLogin(serverLogin.profile);
+        resetForm();
+        onClose();
+        return;
+      }
+
+      if (!serverLogin.fallbackRequired) {
+        setErrorMsg(serverLogin.error || 'Maling username/email o password.');
+        return;
+      }
+
+      // 2. Fallback path (only when server service-role route returns 503/unavailable)
       const lower = identifier.toLowerCase();
-      const isOwnerAttempt =
-        lower === 'derfflim' ||
-        lower === 'flimzkie' ||
-        lower === 'derflimsenein@gmaill.com' ||
-        lower === 'derflimseneiv@gmail.com';
+      const isOwnerAttempt = OWNER_ALIASES.has(lower);
 
       if (isOwnerAttempt) {
-        // Look up owner in usersList or Supabase
-        const existingOwner =
-          usersList.find((u) => u.id === OWNER_PROFILE.id || u.isAdmin) ||
+        const cloudOwner =
           (await lookupSupabaseProfile('derfflim')) ||
-          (await lookupSupabaseProfile('flimzkie')) ||
-          OWNER_PROFILE;
+          (await lookupSupabaseProfile('flimzkie'));
 
-        const isExactOwnerPassword = password === '198311';
-        let hashMatches = false;
-        if (existingOwner.passwordHash && existingOwner.passwordSalt) {
-          const attemptedHash = await hashPassword(password, existingOwner.passwordSalt);
-          hashMatches = attemptedHash === existingOwner.passwordHash;
-        }
+        const saltToUse = cloudOwner?.passwordSalt || OWNER_PROFILE.passwordSalt || '';
+        const hashToUse = cloudOwner?.passwordHash || OWNER_PROFILE.passwordHash || '';
+        const attemptedHash = saltToUse ? await hashPassword(password, saltToUse) : '';
+        const matchesCanonical =
+          OWNER_PROFILE.passwordSalt && OWNER_PROFILE.passwordHash
+            ? (await hashPassword(password, OWNER_PROFILE.passwordSalt)) === OWNER_PROFILE.passwordHash
+            : false;
 
-        if (!isExactOwnerPassword && !hashMatches) {
+        if (attemptedHash !== hashToUse && !matchesCanonical) {
           setErrorMsg('Maling Owner password. Pakisubukang muli.');
           return;
         }
 
         const validOwner: UserProfile = {
           ...OWNER_PROFILE,
-          ...existingOwner,
+          ...(cloudOwner || {}),
+          id: OWNER_PROFILE.id,
           name: 'derfflim',
           email: 'derflimsenein@gmaill.com',
           isAdmin: true,
           isCreator: true,
           creatorStatus: 'approved',
-          credits: Math.max(9999, existingOwner.credits || 9999),
+          credits: Math.max(9999, cloudOwner?.credits || 9999),
+          passwordHash: OWNER_PROFILE.passwordHash,
+          passwordSalt: OWNER_PROFILE.passwordSalt,
         };
         await upsertSupabaseProfile(validOwner);
-        onLogin(validOwner);
+        const { passwordHash: _ph, passwordSalt: _ps, ...cleanOwner } = validOwner;
+        onLogin(cleanOwner);
         resetForm();
         onClose();
         return;
       }
 
-      // Normal user login: check local usersList first
+      // Normal user fallback login
       let matchedUser = usersList.find(
         (u) =>
           !u.isAdmin &&
           (u.name.trim().toLowerCase() === lower || (u.email && u.email.trim().toLowerCase() === lower))
       );
 
-      // If not in local usersList, check Supabase directly
       if (!matchedUser) {
         matchedUser = (await lookupSupabaseProfile(identifier)) || undefined;
       }
 
       if (!matchedUser) {
-        setErrorMsg(`Walang nahanap na account para sa "${identifier}". Pindutin ang "Sign Up (Gumawa)" tab sa itaas para makagawa ng bagong account.`);
+        setErrorMsg(
+          `Walang nahanap na account para sa "${identifier}". Pindutin ang "Sign Up (Gumawa)" tab sa itaas para makagawa ng bagong account.`
+        );
         return;
       }
 
-      // Check password
       if (matchedUser.passwordHash && matchedUser.passwordSalt) {
         const attemptedHash = await hashPassword(password, matchedUser.passwordSalt);
         if (attemptedHash !== matchedUser.passwordHash) {
           setErrorMsg('Maling password. Pakisuri at subukang muli.');
           return;
         }
-        onLogin(matchedUser);
+        const { passwordHash: _ph, passwordSalt: _ps, ...cleanMatched } = matchedUser;
+        onLogin(cleanMatched);
       } else {
-        // Legacy account with no password yet: claim and set password now
+        if (matchedUser.isAdmin) {
+          setErrorMsg('Maling Admin password.');
+          return;
+        }
         const salt = generateSalt();
         const passwordHash = await hashPassword(password, salt);
         const updated = { ...matchedUser, passwordHash, passwordSalt: salt };
         await upsertSupabaseProfile(updated);
-        onLogin(updated);
+        const { passwordHash: _ph, passwordSalt: _ps, ...cleanUpdated } = updated;
+        onLogin(cleanUpdated);
       }
 
       resetForm();
@@ -181,12 +235,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    if (
-      cleanName.toLowerCase() === 'derfflim' ||
-      cleanName.toLowerCase() === 'flimzkie' ||
-      cleanEmail === 'derflimsenein@gmaill.com' ||
-      cleanEmail === 'derflimseneiv@gmail.com'
-    ) {
+    if (OWNER_ALIASES.has(cleanName.toLowerCase()) || OWNER_ALIASES.has(cleanEmail)) {
       setErrorMsg('Nakareserba ang Owner account. Gamitin ang Log In tab.');
       return;
     }
@@ -218,7 +267,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
-      // 3. Hash password
+      // 3. Prepare new user profile (server hashes password; client hash included only for 503 fallback)
       const salt = generateSalt();
       const passwordHash = await hashPassword(password, salt);
 
@@ -242,17 +291,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         passwordSalt: salt,
       };
 
-      // 4. Register to Supabase database (uses server route or client fallback)
-      const regRes = await registerSupabaseProfile(newUser);
+      // 4. Register to Supabase database
+      const regRes = await registerSupabaseProfile(newUser, password);
       if (!regRes.success) {
         setErrorMsg(regRes.error || 'Hindi ma-save ang account sa Supabase. Pakisubukan muli.');
         return;
       }
 
-      const createdProfile = regRes.profile || newUser;
+      const { passwordHash: _ph, passwordSalt: _ps, ...fallbackClean } = newUser;
+      const createdProfile = regRes.profile || fallbackClean;
       setSuccessMsg(`Matagumpay na nagawa ang account ni ${cleanName}!`);
 
-      // Log in the user immediately
       onLogin(createdProfile);
       setTimeout(() => {
         resetForm();
@@ -294,40 +343,56 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         {/* Current logged in status badge */}
-        <div className="p-3.5 bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <img
-              src={currentUser.avatar}
-              alt={currentUser.name}
-              className="w-9 h-9 rounded-xl object-cover border border-rose-500/40 shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 truncate">
-                <span>{currentUser.name}</span>
-                {currentUser.isAdmin && (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">
-                    <ShieldCheck className="w-3 h-3 text-amber-400" /> Owner
-                  </span>
-                )}
-              </div>
-              <div className="text-[11px] text-zinc-400 font-mono truncate">
-                {isGuest
-                  ? 'Hindi pa naka-log in (Guest Listener)'
-                  : `Credits: ${currentUser.credits} • Earnings: ₱${currentUser.earnings ?? 0}${
-                      currentUser.isCreator ? ' • Creator' : ''
-                    }`}
+        <div className="p-3.5 bg-zinc-950 border border-zinc-800 rounded-2xl space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="w-9 h-9 rounded-xl object-cover border border-rose-500/40 shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 truncate">
+                  <span>{currentUser.name}</span>
+                  {currentUser.isAdmin && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">
+                      <ShieldCheck className="w-3 h-3 text-amber-400" /> Owner
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-zinc-400 font-mono truncate">
+                  {isGuest
+                    ? 'Hindi pa naka-log in (Guest Listener)'
+                    : `Credits: ${currentUser.credits} • Earnings: ₱${currentUser.earnings ?? 0}${
+                        currentUser.isCreator ? ' • Creator' : ''
+                      }`}
+                </div>
               </div>
             </div>
+            {!isGuest && (
+              <button
+                onClick={() => {
+                  onLogout();
+                  onClose();
+                }}
+                className="px-3 py-1.5 bg-rose-600/20 hover:bg-rose-600 border border-rose-500/30 text-rose-300 hover:text-white rounded-xl text-xs font-bold transition-all shrink-0"
+              >
+                Log Out
+              </button>
+            )}
           </div>
-          {!isGuest && (
+
+          {!isGuest && currentUser.isAdmin && onOpenAdminDashboard && (
             <button
+              type="button"
               onClick={() => {
-                onLogout();
+                onOpenAdminDashboard();
                 onClose();
               }}
-              className="px-3 py-1.5 bg-rose-600/20 hover:bg-rose-600 border border-rose-500/30 text-rose-300 hover:text-white rounded-xl text-xs font-bold transition-all shrink-0"
+              className="w-full py-2 px-3 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
             >
-              Log Out
+              <ShieldAlert className="w-4 h-4 text-amber-400" />
+              <span>Buksan ang Admin Dashboard</span>
             </button>
           )}
         </div>
@@ -399,6 +464,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="text"
                   required
+                  autoComplete="username"
                   placeholder="Hal. derfflim o juan@gmail.com"
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
@@ -414,13 +480,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
                 <input
-                  type="password"
+                  type={showLoginPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   placeholder="••••••"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs sm:text-sm focus:outline-none focus:border-rose-500 transition-colors"
+                  className="w-full pl-10 pr-10 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs sm:text-sm focus:outline-none focus:border-rose-500 transition-colors"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword((prev) => !prev)}
+                  className="absolute right-3 top-2.5 p-0.5 text-zinc-500 hover:text-zinc-200 transition-colors"
+                  title={showLoginPassword ? 'Itago ang password' : 'Ipakita ang password'}
+                >
+                  {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
@@ -496,13 +571,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
                 <input
-                  type="password"
+                  type={showSignUpPassword ? 'text' : 'password'}
                   required
                   placeholder="Hindi bababa sa 6 na characters"
                   value={signUpPassword}
                   onChange={(e) => setSignUpPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs sm:text-sm focus:outline-none focus:border-rose-500 transition-colors"
+                  className="w-full pl-10 pr-10 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs sm:text-sm focus:outline-none focus:border-rose-500 transition-colors"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowSignUpPassword((prev) => !prev)}
+                  className="absolute right-3 top-2.5 p-0.5 text-zinc-500 hover:text-zinc-200 transition-colors"
+                  title={showSignUpPassword ? 'Itago ang password' : 'Ipakita ang password'}
+                >
+                  {showSignUpPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
