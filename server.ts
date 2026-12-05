@@ -275,6 +275,212 @@ async function startServer() {
     }
   });
 
+  app.get('/api/supabase/profiles', async (_req: Request, res: Response) => {
+    const { client, error } = getSupabaseAdminClient();
+    if (!client) {
+      res.status(503).json({ success: false, error });
+      return;
+    }
+
+    try {
+      const { data, error: fetchErr } = await client
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (fetchErr) {
+        res.status(400).json({ success: false, error: fetchErr.message });
+        return;
+      }
+
+      res.json({ success: true, data: data || [] });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to fetch profiles.' });
+    }
+  });
+
+  app.post('/api/supabase/profiles', async (req: Request, res: Response) => {
+    const { client, error } = getSupabaseAdminClient();
+    if (!client) {
+      res.status(503).json({ success: false, error });
+      return;
+    }
+
+    try {
+      const p = req.body ?? {};
+      if (!p.id || p.id === 'guest_listener') {
+        res.status(400).json({ success: false, error: 'Invalid profile id.' });
+        return;
+      }
+
+      const payload: Record<string, any> = {
+        id: String(p.id),
+        name: String(p.name || 'Listener').trim(),
+        avatar: String(p.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'),
+        referral_code: p.referralCode || p.referral_code || null,
+        unlocked_story_ids: Array.isArray(p.unlockedStoryIds || p.unlocked_story_ids) ? (p.unlockedStoryIds || p.unlocked_story_ids) : ['story_01'],
+        updated_at: new Date().toISOString(),
+      };
+
+      if (typeof p.email === 'string' && p.email.trim()) {
+        payload.email = p.email.trim().toLowerCase();
+      }
+      if (typeof p.passwordHash === 'string' && p.passwordHash) {
+        payload.password_hash = p.passwordHash;
+      } else if (typeof p.password_hash === 'string' && p.password_hash) {
+        payload.password_hash = p.password_hash;
+      }
+      if (typeof p.passwordSalt === 'string' && p.passwordSalt) {
+        payload.password_salt = p.passwordSalt;
+      } else if (typeof p.password_salt === 'string' && p.password_salt) {
+        payload.password_salt = p.password_salt;
+      }
+
+      const { data, error: upsertErr } = await client
+        .from('profiles')
+        .upsert(payload, { onConflict: 'id' })
+        .select()
+        .maybeSingle();
+
+      if (upsertErr) {
+        res.status(400).json({ success: false, error: upsertErr.message });
+        return;
+      }
+
+      res.json({ success: true, profile: data });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to upsert profile.' });
+    }
+  });
+
+  app.post('/api/supabase/auth/lookup', async (req: Request, res: Response) => {
+    const { client, error } = getSupabaseAdminClient();
+    if (!client) {
+      res.status(503).json({ success: false, error });
+      return;
+    }
+
+    try {
+      const identifier = String(req.body?.identifier || '').trim().toLowerCase();
+      if (!identifier) {
+        res.status(400).json({ success: false, error: 'Kailangan ang username o email.' });
+        return;
+      }
+
+      let { data: match } = await client
+        .from('profiles')
+        .select('*')
+        .ilike('name', identifier)
+        .maybeSingle();
+
+      if (!match) {
+        const { data: emailMatch } = await client
+          .from('profiles')
+          .select('*')
+          .ilike('email', identifier)
+          .maybeSingle();
+        match = emailMatch;
+      }
+
+      if (!match) {
+        res.json({ success: false, notFound: true, message: 'Account not found.' });
+        return;
+      }
+
+      res.json({ success: true, profile: match });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Lookup error.' });
+    }
+  });
+
+  app.post('/api/supabase/auth/register', async (req: Request, res: Response) => {
+    const { client, error } = getSupabaseAdminClient();
+    if (!client) {
+      res.status(503).json({ success: false, error });
+      return;
+    }
+
+    try {
+      const p = req.body?.profile ?? {};
+      const cleanName = String(p.name || '').trim();
+      const cleanEmail = String(p.email || '').trim().toLowerCase();
+
+      if (!cleanName || cleanName.length < 2) {
+        res.status(400).json({ success: false, error: 'Pangalan ay dapat 2 characters pataas.' });
+        return;
+      }
+
+      if (
+        cleanName.toLowerCase() === 'derfflim' ||
+        cleanName.toLowerCase() === 'flimzkie' ||
+        cleanEmail === 'derflimsenein@gmaill.com' ||
+        cleanEmail === 'derflimseneiv@gmail.com'
+      ) {
+        res.status(400).json({ success: false, error: 'Nakareserba ang Owner account. Gamitin ang Log In tab.' });
+        return;
+      }
+
+      const { data: dupName } = await client
+        .from('profiles')
+        .select('id')
+        .ilike('name', cleanName)
+        .maybeSingle();
+
+      if (dupName) {
+        res.status(400).json({ success: false, error: 'May gumagamit na ng username na ito. Pumili ng iba o mag-Log In.' });
+        return;
+      }
+
+      if (cleanEmail) {
+        const { data: dupEmail } = await client
+          .from('profiles')
+          .select('id')
+          .ilike('email', cleanEmail)
+          .maybeSingle();
+
+        if (dupEmail) {
+          res.status(400).json({ success: false, error: 'May nakarehistro nang account gamit ang email na ito. Mag-Log In na lamang.' });
+          return;
+        }
+      }
+
+      const id = String(p.id || `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+      const payload = {
+        id,
+        name: cleanName,
+        email: cleanEmail || null,
+        avatar: String(p.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'),
+        credits: 0,
+        earnings: 0,
+        is_creator: false,
+        creator_status: 'none',
+        referral_code: p.referralCode || p.referral_code || `${cleanName.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 5)}${Math.floor(1000 + Math.random() * 9000)}`,
+        referral_count: 0,
+        unlocked_story_ids: Array.isArray(p.unlockedStoryIds || p.unlocked_story_ids) ? (p.unlockedStoryIds || p.unlocked_story_ids) : ['story_01'],
+        is_admin: false,
+        password_hash: p.passwordHash || p.password_hash || null,
+        password_salt: p.passwordSalt || p.password_salt || null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data: inserted, error: insertErr } = await client
+        .from('profiles')
+        .insert(payload)
+        .select()
+        .single();
+
+      if (insertErr) {
+        res.status(400).json({ success: false, error: insertErr.message });
+        return;
+      }
+
+      res.json({ success: true, profile: inserted });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Registration error.' });
+    }
+  });
+
   app.post('/api/supabase/stories', async (req: Request, res: Response) => {
     const { client, error } = getSupabaseAdminClient();
     if (!client) {

@@ -63,7 +63,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
           {activeTab === 'privacy' && (
             <div className="space-y-3">
               <h4 className="font-bold text-zinc-100">Privacy Policy (Patakaran sa Privacy)</h4>
-              <p>Ang KwentongGabi ay nakatuon sa pagprotekta sa personal na impormasyon ng bawat tagapakinig at creator (kabilang ang account ni flimzkie sa derflimseneiv@gmail.com).</p>
+              <p>Ang KwentongGabi ay nakatuon sa pagprotekta sa personal na impormasyon ng bawat tagapakinig at creator (kabilang ang account ni derfflim sa derflimsenein@gmaill.com).</p>
               <p>1. <strong>Kinokolektang Impormasyon:</strong> Pangalan, email address, GCash payment reference numbers, at audio/video recordings na iyong in-upload.</p>
               <p>2. <strong>Paggamit ng Datos:</strong> Ginamit ang mga datos upang mapagana ang audio streaming, secure wallet credits, at admin moderation.</p>
               <p>3. <strong>Seguridad:</strong> Nakaprotekta ang database at storage sa pamamagitan ng Supabase Cloud security at secure HTTPS encryption.</p>
@@ -76,7 +76,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
               <p>Sa paggamit ng KwentongGabi, sumasang-ayon ka sa mga sumusunod:</p>
               <p>1. <strong>Edad:</strong> Ang mga kwento sa 18+ Mature Vault ay para lamang sa mga edad 18 pataas.</p>
               <p>2. <strong>Pag-uugali:</strong> Ipinagbabawal ang pag-upload ng labag sa batas, karahasan, o mapanirang-puri na content.</p>
-              <p>3. <strong>Admin Control:</strong> Ang may-ari at admin ng app (flimzkie) ay may karapatang suriin, alisin, o i-ban ang anumang post o account na lumalabag sa patakaran.</p>
+              <p>3. <strong>Admin Control:</strong> Ang may-ari at admin ng app (derfflim) ay may karapatang suriin, alisin, o i-ban ang anumang post o account na lumalabag sa patakaran.</p>
             </div>
           )}
 

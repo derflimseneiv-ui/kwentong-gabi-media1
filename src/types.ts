@@ -3,6 +3,7 @@ export type Category = 'All' | 'Confessions' | 'Horror' | 'Romance' | 'Mature' |
 export interface UserProfile {
   id: string;
   name: string;
+  email?: string;
   avatar: string;
   credits: number;
   earnings: number;

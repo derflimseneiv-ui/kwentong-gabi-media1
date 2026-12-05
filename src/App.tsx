@@ -1402,13 +1402,18 @@ export default function App() {
         currentUser={user}
         usersList={usersList}
         onLogin={(loggedInUser) => {
-          const latestSaved = usersList.find((u) => u.id === loggedInUser.id) || loggedInUser;
-          setUser(latestSaved);
-          if (!usersList.some((u) => u.id === latestSaved.id)) {
-            setUsersList((prev) => [...prev, latestSaved]);
-          }
-          upsertSupabaseProfile(latestSaved);
-          showToast(`Naka-log in bilang ${latestSaved.name}!`);
+          setUser(loggedInUser);
+          setUsersList((prev) => {
+            const index = prev.findIndex((u) => u.id === loggedInUser.id);
+            if (index >= 0) {
+              const updated = [...prev];
+              updated[index] = { ...updated[index], ...loggedInUser };
+              return updated;
+            }
+            return [loggedInUser, ...prev];
+          });
+          upsertSupabaseProfile(loggedInUser);
+          showToast(`Naka-log in bilang ${loggedInUser.name}!`);
         }}
         onLogout={() => {
           setUser(INITIAL_USER);

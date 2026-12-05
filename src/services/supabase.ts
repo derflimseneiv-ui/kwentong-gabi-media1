@@ -171,13 +171,42 @@ export async function uploadDataUrlToStorage(
 }
 
 export async function fetchSupabaseProfiles(): Promise<UserProfile[]> {
+  try {
+    const apiRes = await fetch('/api/supabase/profiles');
+    if (apiRes.ok) {
+      const json = await apiRes.json();
+      if (json.success && Array.isArray(json.data)) {
+        return json.data.map((row: any) => ({
+          id: String(row.id),
+          name: row.name || 'Listener',
+          email: row.email || undefined,
+          avatar:
+            row.avatar ||
+            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+          credits: row.credits ?? 0,
+          earnings: row.earnings ?? 0,
+          isCreator: !!row.is_creator,
+          creatorStatus: row.creator_status || 'none',
+          referralCode: row.referral_code || 'GABI2026',
+          referralCount: row.referral_count ?? 0,
+          unlockedStoryIds: Array.isArray(row.unlocked_story_ids) ? row.unlocked_story_ids : ['story_01'],
+          isAdmin: !!row.is_admin,
+          passwordHash: row.password_hash || undefined,
+          passwordSalt: row.password_salt || undefined,
+        }));
+      }
+    }
+  } catch {
+    // Fallback to client
+  }
+
   const client = getSupabaseClient();
   if (!client) return [];
 
   try {
     const { data, error } = await client
       .from('profiles')
-      .select('id, name, avatar, credits, earnings, is_creator, creator_status, referral_code, referral_count, unlocked_story_ids, is_admin, password_hash, password_salt')
+      .select('id, name, email, avatar, credits, earnings, is_creator, creator_status, referral_code, referral_count, unlocked_story_ids, is_admin, password_hash, password_salt')
       .order('created_at', { ascending: false });
 
     if (error || !data) return [];
@@ -185,6 +214,7 @@ export async function fetchSupabaseProfiles(): Promise<UserProfile[]> {
     return data.map((row: any) => ({
       id: String(row.id),
       name: row.name || 'Listener',
+      email: row.email || undefined,
       avatar:
         row.avatar ||
         'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
@@ -206,15 +236,36 @@ export async function fetchSupabaseProfiles(): Promise<UserProfile[]> {
 }
 
 export async function upsertSupabaseProfile(profile: UserProfile): Promise<{ success: boolean; error?: string }> {
+  if (profile.id === 'guest_listener') return { success: true };
+
+  try {
+    const apiRes = await fetch('/api/supabase/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(profile),
+    });
+    if (apiRes.status !== 503) {
+      const json = await apiRes.json().catch(() => ({}));
+      if (apiRes.ok && json.success) {
+        return { success: true };
+      }
+      if (!apiRes.ok && json.error) {
+        return { success: false, error: json.error };
+      }
+    }
+  } catch {
+    // Fallback to client
+  }
+
   const client = getSupabaseClient();
   if (!client) return { success: false, error: 'No Supabase client' };
-  if (profile.id === 'guest_listener') return { success: true };
 
   try {
     const { error } = await client.from('profiles').upsert(
       {
         id: profile.id,
         name: profile.name,
+        email: profile.email || null,
         avatar: profile.avatar,
         referral_code: profile.referralCode,
         unlocked_story_ids: profile.unlockedStoryIds || ['story_01'],
@@ -233,6 +284,183 @@ export async function upsertSupabaseProfile(profile: UserProfile): Promise<{ suc
   } catch (err: any) {
     console.warn('Error upserting profile to Supabase:', err);
     return { success: false, error: err?.message };
+  }
+}
+
+export async function lookupSupabaseProfile(identifier: string): Promise<UserProfile | null> {
+  const clean = identifier.trim();
+  if (!clean) return null;
+
+  try {
+    const apiRes = await fetch('/api/supabase/auth/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: clean }),
+    });
+    if (apiRes.status !== 503) {
+      const json = await apiRes.json().catch(() => ({}));
+      if (json.success && json.profile) {
+        const row = json.profile;
+        return {
+          id: String(row.id),
+          name: row.name || 'Listener',
+          email: row.email || undefined,
+          avatar: row.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+          credits: row.credits ?? 0,
+          earnings: row.earnings ?? 0,
+          isCreator: !!row.is_creator,
+          creatorStatus: row.creator_status || 'none',
+          referralCode: row.referral_code || 'GABI2026',
+          referralCount: row.referral_count ?? 0,
+          unlockedStoryIds: Array.isArray(row.unlocked_story_ids) ? row.unlocked_story_ids : ['story_01'],
+          isAdmin: !!row.is_admin,
+          passwordHash: row.password_hash || undefined,
+          passwordSalt: row.password_salt || undefined,
+        };
+      }
+      if (json.notFound) {
+        return null;
+      }
+    }
+  } catch {
+    // Fallback to client
+  }
+
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    let { data: match } = await client
+      .from('profiles')
+      .select('*')
+      .ilike('name', clean)
+      .maybeSingle();
+
+    if (!match && clean.includes('@')) {
+      const { data: emailMatch } = await client
+        .from('profiles')
+        .select('*')
+        .ilike('email', clean)
+        .maybeSingle();
+      match = emailMatch;
+    }
+
+    if (!match) return null;
+
+    return {
+      id: String(match.id),
+      name: match.name || 'Listener',
+      email: match.email || undefined,
+      avatar: match.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      credits: match.credits ?? 0,
+      earnings: match.earnings ?? 0,
+      isCreator: !!match.is_creator,
+      creatorStatus: match.creator_status || 'none',
+      referralCode: match.referral_code || 'GABI2026',
+      referralCount: match.referral_count ?? 0,
+      unlockedStoryIds: Array.isArray(match.unlocked_story_ids) ? match.unlocked_story_ids : ['story_01'],
+      isAdmin: !!match.is_admin,
+      passwordHash: match.password_hash || undefined,
+      passwordSalt: match.password_salt || undefined,
+    };
+  } catch (err) {
+    console.warn('Supabase lookup error:', err);
+    return null;
+  }
+}
+
+export async function registerSupabaseProfile(
+  profile: UserProfile
+): Promise<{ success: boolean; error?: string; profile?: UserProfile }> {
+  try {
+    const apiRes = await fetch('/api/supabase/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile }),
+    });
+    if (apiRes.status !== 503) {
+      const json = await apiRes.json().catch(() => ({}));
+      if (apiRes.ok && json.success && json.profile) {
+        const row = json.profile;
+        const mapped: UserProfile = {
+          id: String(row.id),
+          name: row.name,
+          email: row.email || undefined,
+          avatar: row.avatar,
+          credits: row.credits ?? 0,
+          earnings: row.earnings ?? 0,
+          isCreator: !!row.is_creator,
+          creatorStatus: row.creator_status || 'none',
+          referralCode: row.referral_code || 'GABI2026',
+          referralCount: row.referral_count ?? 0,
+          unlockedStoryIds: Array.isArray(row.unlocked_story_ids) ? row.unlocked_story_ids : ['story_01'],
+          isAdmin: !!row.is_admin,
+          passwordHash: row.password_hash || undefined,
+          passwordSalt: row.password_salt || undefined,
+        };
+        return { success: true, profile: mapped };
+      }
+      if (!apiRes.ok && json.error) {
+        return { success: false, error: json.error };
+      }
+    }
+  } catch {
+    // Fallback to client
+  }
+
+  const client = getSupabaseClient();
+  if (!client) {
+    return { success: false, error: 'Hindi makakonekta sa server database.' };
+  }
+
+  try {
+    // Check duplicates
+    const { data: dupName } = await client
+      .from('profiles')
+      .select('id')
+      .ilike('name', profile.name.trim())
+      .maybeSingle();
+
+    if (dupName) {
+      return { success: false, error: 'May gumagamit na ng username na ito. Mag-Log In o pumili ng iba.' };
+    }
+
+    if (profile.email) {
+      const { data: dupEmail } = await client
+        .from('profiles')
+        .select('id')
+        .ilike('email', profile.email.trim())
+        .maybeSingle();
+
+      if (dupEmail) {
+        return { success: false, error: 'May nakarehistro nang account gamit ang email na ito. Mag-Log In na lamang.' };
+      }
+    }
+
+    const { data, error } = await client
+      .from('profiles')
+      .insert({
+        id: profile.id,
+        name: profile.name,
+        email: profile.email || null,
+        avatar: profile.avatar,
+        referral_code: profile.referralCode,
+        unlocked_story_ids: profile.unlockedStoryIds || ['story_01'],
+        password_hash: profile.passwordHash || null,
+        password_salt: profile.passwordSalt || null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .select()
+      .single();
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, profile };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to register account.' };
   }
 }
 

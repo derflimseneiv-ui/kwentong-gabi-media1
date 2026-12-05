@@ -120,7 +120,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/20 border border-amber-500/40 rounded-full text-amber-300 text-xs font-bold">
-              <ShieldAlert className="w-3.5 h-3.5" /> Owner & Admin Command Center (flimzkie)
+              <ShieldAlert className="w-3.5 h-3.5" /> Owner & Admin Command Center (derfflim)
             </div>
             <h1 className="text-2xl md:text-3xl font-black text-zinc-100">Lahat ng Admin Works</h1>
             <p className="text-xs md:text-sm text-zinc-400">
@@ -538,7 +538,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     {u.name}{' '}
                     {u.isAdmin && (
                       <span className="px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full text-[9px] font-bold">
-                        Owner (flimzkie)
+                        Owner (derfflim)
                       </span>
                     )}
                     {!u.isAdmin && u.isCreator && (

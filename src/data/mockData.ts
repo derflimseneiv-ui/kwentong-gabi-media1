@@ -2,7 +2,8 @@ import { AudioStory, UserProfile, AdBanner } from '../types';
 
 export const OWNER_PROFILE: UserProfile = {
   id: 'user_owner_flimzkie',
-  name: 'flimzkie',
+  name: 'derfflim',
+  email: 'derflimsenein@gmaill.com',
   avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
   credits: 9999,
   earnings: 0,
@@ -12,6 +13,8 @@ export const OWNER_PROFILE: UserProfile = {
   referralCount: 99,
   unlockedStoryIds: ['story_01', 'story_02', 'story_03', 'story_04', 'story_05', 'story_06'],
   isAdmin: true,
+  passwordHash: '5407aa4af6b0d1e6e6834060615f94a49f9b3bd02d0c5ca631cf87b60cc02067',
+  passwordSalt: '782cb20fb2ce2224c1952160',
 };
 
 export const INITIAL_USER: UserProfile = {

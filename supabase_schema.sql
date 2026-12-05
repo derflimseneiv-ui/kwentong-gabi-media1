@@ -60,11 +60,11 @@ begin
     insert into public.profiles (
       id, name, email, credits, earnings, is_creator, creator_status, referral_code, referral_count, unlocked_story_ids, is_admin
     ) values (
-      'user_owner_flimzkie', 'flimzkie', 'derflimseneiv@gmail.com', 9999, 0, true, 'approved', 'FLIMZKIE2026', 99,
+      'user_owner_flimzkie', 'derfflim', 'derflimsenein@gmaill.com', 9999, 0, true, 'approved', 'FLIMZKIE2026', 99,
       array['story_01', 'story_02', 'story_03', 'story_04', 'story_05', 'story_06'], true
     )
     on conflict (id) do update set
-      name = 'flimzkie', email = 'derflimseneiv@gmail.com', is_admin = true, is_creator = true, creator_status = 'approved';
+      name = 'derfflim', email = 'derflimsenein@gmaill.com', is_admin = true, is_creator = true, creator_status = 'approved';
   elsif v_id_type = 'uuid' then
     select id into v_auth_uid from auth.users where lower(email) = 'derflimseneiv@gmail.com' limit 1;
     if v_auth_uid is not null then
@@ -411,11 +411,11 @@ end $mig$;
 insert into public.profiles (
   id, name, email, credits, earnings, is_creator, creator_status, referral_code, referral_count, unlocked_story_ids, is_admin
 ) values (
-  'user_owner_flimzkie', 'flimzkie', 'derflimseneiv@gmail.com', 9999, 0, true, 'approved', 'FLIMZKIE2026', 99,
+  'user_owner_flimzkie', 'derfflim', 'derflimsenein@gmaill.com', 9999, 0, true, 'approved', 'FLIMZKIE2026', 99,
   array['story_01', 'story_02', 'story_03', 'story_04', 'story_05', 'story_06'], true
 )
 on conflict (id) do update set
-  name = 'flimzkie', email = 'derflimseneiv@gmail.com', is_admin = true, is_creator = true, creator_status = 'approved';
+  name = 'derfflim', email = 'derflimsenein@gmaill.com', is_admin = true, is_creator = true, creator_status = 'approved';
 
 -- ****************************************************************************
 -- PART 3: ALGORITHM VIEW & RPC FUNCTIONS
