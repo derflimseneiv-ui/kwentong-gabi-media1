@@ -1,6 +1,7 @@
 import React from 'react';
 import { Radio, Flame, Wallet, ShieldAlert, ArrowLeft, LogIn, Bell, User, MessageSquare } from 'lucide-react';
 import { UserProfile } from '../types';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavigationProps {
   currentTab: string;
@@ -71,6 +72,8 @@ export const Navigation: React.FC<NavigationProps> = ({
                   </span>
                 )}
               </button>
+
+              <PWAInstallButton />
 
               <button
                 onClick={onOpenAuthModal}

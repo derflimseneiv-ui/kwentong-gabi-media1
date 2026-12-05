@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   Play,
   Pause,
@@ -57,8 +57,31 @@ export const StoryCard: React.FC<StoryCardProps> = ({
   onOpenShare,
 }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const wasVisibleRef = useRef<boolean>(false);
   const [showScript, setShowScript] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  // Auto Off on Scroll: Only pause if this playing card was visible and then scrolled out of view
+  // (Prevents Auto Next from being immediately stopped when the next story is off-screen)
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          wasVisibleRef.current = true;
+        } else if (wasVisibleRef.current && isPlayingThis) {
+          wasVisibleRef.current = false;
+          onStopPlaying();
+        }
+      },
+      { threshold: 0.05 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isPlayingThis, onStopPlaying]);
 
   const isUnlocked =
     user.isAdmin ||

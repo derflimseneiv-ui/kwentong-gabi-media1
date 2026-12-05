@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Search, Headphones, Radio, Sparkles, Flame, Users, Clock, RefreshCw } from 'lucide-react';
 import { AudioStory, Category, AdBanner, UserProfile, FeedSortMode, UserAlgorithmProfile } from '../types';
 import { StoryCard } from './StoryCard';
+import { MonetagAdBanner } from './MonetagAdBanner';
 import { rankStories } from '../utils/algorithm';
 
 interface FeedViewProps {
@@ -329,27 +330,36 @@ export const FeedView: React.FC<FeedViewProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {rankedStories.map((story) => (
-              <StoryCard
-                key={story.id}
-                story={story}
-                user={user}
-                isPlayingThis={currentStoryId === story.id && isPlaying}
-                isLiked={likedStoryIds.includes(story.id)}
-                isFollowing={followedCreatorIds.includes(story.creatorId)}
-                commentsCount={commentsCountByStory[story.id] || 0}
-                onTogglePlay={onTogglePlay}
-                onStopPlaying={onStopPlaying}
-                onUnlockStory={onUnlockStory}
-                onOpenTip={onOpenTip}
-                onDeleteStory={onDeleteStory}
-                onToggleLike={onToggleLike}
-                onToggleFollow={onToggleFollow}
-                onOpenCreatorProfile={onOpenCreatorProfile}
-                onOpenComments={onOpenComments}
-                onOpenShare={onOpenShare}
-              />
-            ))}
+            {rankedStories.map((story, index) => {
+              const showAdAfter = (index + 1) % 4 === 0;
+              return (
+                <React.Fragment key={story.id}>
+                  <StoryCard
+                    story={story}
+                    user={user}
+                    isPlayingThis={currentStoryId === story.id && isPlaying}
+                    isLiked={likedStoryIds.includes(story.id)}
+                    isFollowing={followedCreatorIds.includes(story.creatorId)}
+                    commentsCount={commentsCountByStory[story.id] || 0}
+                    onTogglePlay={onTogglePlay}
+                    onStopPlaying={onStopPlaying}
+                    onUnlockStory={onUnlockStory}
+                    onOpenTip={onOpenTip}
+                    onDeleteStory={onDeleteStory}
+                    onToggleLike={onToggleLike}
+                    onToggleFollow={onToggleFollow}
+                    onOpenCreatorProfile={onOpenCreatorProfile}
+                    onOpenComments={onOpenComments}
+                    onOpenShare={onOpenShare}
+                  />
+                  {showAdAfter && (
+                    <div className="md:col-span-2">
+                      <MonetagAdBanner title="KwentongGabi Community Spotlight" />
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
         )}
       </div>

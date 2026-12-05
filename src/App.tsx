@@ -30,6 +30,7 @@ import { CommentsModal } from './components/CommentsModal';
 import { ShareModal } from './components/ShareModal';
 import { AdminChatModal } from './components/AdminChatModal';
 import { DirectMessengerView } from './components/DirectMessengerView';
+import { PromoDemoModal } from './components/PromoDemoModal';
 import {
   fetchSupabaseStories,
   insertSupabaseStory,
@@ -96,6 +97,7 @@ export default function App() {
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAdminChatOpen, setIsAdminChatOpen] = useState(false);
+  const [isPromoModalOpen, setIsPromoModalOpen] = useState(false);
   
   // Modals state
   const [selectedCreator, setSelectedCreator] = useState<{ id: string; name: string; avatar: string } | null>(null);
@@ -1246,12 +1248,34 @@ export default function App() {
         )}
       </main>
 
-      <FooterView />
+      <FooterView onOpenPromoDemo={() => setIsPromoModalOpen(true)} />
 
       <AudioPlayer
         currentStory={currentStory}
         isPlaying={isPlaying}
         setIsPlaying={setIsPlaying}
+        onEnded={() => {
+          if (!currentStory) return;
+          const sameTierList = stories.filter((s) => s.isMature === currentStory.isMature);
+          const currentIndex = sameTierList.findIndex((s) => s.id === currentStory.id);
+          const nextUnlocked = sameTierList
+            .slice(currentIndex + 1)
+            .find(
+              (s) =>
+                Boolean(s.audioUrl) &&
+                (user.isAdmin ||
+                  s.creditPrice === 0 ||
+                  s.isEpisodeOne ||
+                  user.unlockedStoryIds.includes(s.id))
+            );
+          if (nextUnlocked) {
+            handlePlayStory(nextUnlocked);
+            showToast(`Auto Next: Nagpe-play na ang "${nextUnlocked.title}"`);
+          } else {
+            setIsPlaying(false);
+            showToast('Tapos na ang listahan ng mga libreng/unlocked na kwento.');
+          }
+        }}
         onBack={() => {
           setIsPlaying(false);
           setCurrentStory(null);
@@ -1424,6 +1448,11 @@ export default function App() {
         onClose={() => setIsNotificationsModalOpen(false)}
         notifications={userNotifications}
         onMarkAllRead={handleMarkNotificationsRead}
+      />
+
+      <PromoDemoModal
+        isOpen={isPromoModalOpen}
+        onClose={() => setIsPromoModalOpen(false)}
       />
     </div>
   );

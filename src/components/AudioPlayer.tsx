@@ -10,6 +10,7 @@ interface AudioPlayerProps {
   onTimeProgress?: (currentTime: number, duration: number) => void;
   onBack?: () => void;
   onClose?: () => void;
+  onEnded?: () => void;
 }
 
 function formatTime(secs: number): string {
@@ -26,6 +27,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   onTimeProgress,
   onBack,
   onClose,
+  onEnded,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -172,7 +174,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         onWaiting={() => setIsBuffering(true)}
         onPlaying={() => setIsBuffering(false)}
         onTimeUpdate={handleTimeUpdate}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={() => {
+          setIsPlaying(false);
+          onEnded?.();
+        }}
         onError={() => {
           setIsBuffering(false);
           setIsPlaying(false);
