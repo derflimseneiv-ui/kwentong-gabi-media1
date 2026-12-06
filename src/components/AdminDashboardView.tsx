@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { CreditRequest, PayoutRequest, AudioStory, UserProfile } from '../types';
 import { getStoredSupabaseConfig, saveSupabaseConfig, testAndSyncSupabase } from '../services/supabase';
+import { ApiDiagnosticsView } from './ApiDiagnosticsView';
 
 interface AdminDashboardViewProps {
   creditRequests: CreditRequest[];
@@ -58,7 +59,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  const [adminSection, setAdminSection] = useState<'all' | 'payouts' | 'credits' | 'posts' | 'users' | 'supabase'>('all');
+  const [adminSection, setAdminSection] = useState<'all' | 'payouts' | 'credits' | 'posts' | 'users' | 'supabase' | 'diagnostics'>('all');
   const [creditFilter, setCreditFilter] = useState<'all' | 'pending' | 'approved'>('all');
   const [payoutFilter, setPayoutFilter] = useState<'all' | 'Pending' | 'Approved'>('all');
   const [confirmDeleteStoryId, setConfirmDeleteStoryId] = useState<string | null>(null);
@@ -157,6 +158,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             { id: 'posts', label: `All Posts (${stories.length})` },
             { id: 'users', label: `Users (${usersList.length})` },
             { id: 'supabase', label: 'Supabase Sync' },
+            { id: 'diagnostics', label: 'API & R2 Diagnostics' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -172,6 +174,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* API & Cloudflare R2 Diagnostics Panel */}
+      {(adminSection === 'all' || adminSection === 'diagnostics') && (
+        <ApiDiagnosticsView />
+      )}
 
       {/* Platform Economy Stats (50/50 Split) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
