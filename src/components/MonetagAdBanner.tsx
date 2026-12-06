@@ -7,9 +7,28 @@ interface MonetagAdBannerProps {
   subtitle?: string;
   ctaText?: string;
   sponsorUrl?: string;
+  autoRotateMs?: number;
 }
 
 const MONETAG_SPONSOR_URL = 'https://arwf.org/4/124ee1f36de241c7343b305485326811';
+
+const AUDIO_SPONSOR_ROTATION = [
+  {
+    headline: '☕ Midnight Kape, Earbuds & Listener Perks',
+    sub: 'I-tap dito para makita ang special sponsor offer habang nakikinig',
+    badge: 'Sponsored • KwentongGabi Partner',
+  },
+  {
+    headline: '🎧 Upgrade Your Late-Night Audio Experience',
+    sub: 'Suportahan ang mga Pinoy storytellers — libre ang Episode 1 dahil sa partners',
+    badge: 'Ad • Audio Companion',
+  },
+  {
+    headline: '🌙 Exclusive Night-Owl Deals & Promos',
+    sub: 'Check out featured deals nang hindi naiistorbo ang pakikinig mo',
+    badge: 'Sponsored • Listener Pick',
+  },
+];
 
 export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
   variant = 'banner',
@@ -17,17 +36,26 @@ export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
   subtitle,
   ctaText = 'Buksan',
   sponsorUrl = MONETAG_SPONSOR_URL,
+  autoRotateMs = 35000,
 }) => {
   const isNative = variant === 'native';
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [hasExternalFill, setHasExternalFill] = useState(false);
+  const [rotationIndex, setRotationIndex] = useState(() => (isNative ? 1 : 0));
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  const displayTitle =
-    title ||
-    (isNative
-      ? 'Late-Night Listener Deals • Partner Offer'
-      : 'Audio Companion Sponsor • KwentongGabi');
+  // Automatically rotate & refresh ad creatives when user stays steady on the screen
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setRotationIndex((prev) => (prev + 1) % AUDIO_SPONSOR_ROTATION.length);
+      setRefreshTick((prev) => prev + 1);
+    }, autoRotateMs);
+    return () => window.clearInterval(timer);
+  }, [autoRotateMs]);
 
+  const currentSpot = AUDIO_SPONSOR_ROTATION[rotationIndex];
+
+  const displayTitle = title || currentSpot.badge;
   const displaySubtitle =
     subtitle ||
     (isNative
@@ -95,7 +123,7 @@ export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
     <script data-cfasync="false" src="https://bicea.org/22/cda91a258d3f6631f38a40e8454c2c81"></script>
   </body>
 </html>`;
-  }, [isNative]);
+  }, [isNative, refreshTick]);
 
   const checkAdFill = () => {
     try {
@@ -179,12 +207,10 @@ export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
               <Sparkles className="w-4 h-4 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
               <div className="min-w-0">
                 <div className="text-xs font-bold text-zinc-200 truncate group-hover:text-amber-300 transition-colors">
-                  {isNative
-                    ? '☕ Midnight Kape, Earbuds & Listener Perks'
-                    : '🎧 KwentongGabi Sponsored Spotlight • Free Episode Support'}
+                  {currentSpot.headline}
                 </div>
                 <div className="text-[10px] text-zinc-400 truncate">
-                  I-tap dito para makita ang special sponsor offer (Walang pop-up sa pag-scroll)
+                  {currentSpot.sub}
                 </div>
               </div>
             </div>
@@ -195,6 +221,7 @@ export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
         )}
 
         <iframe
+          key={refreshTick}
           ref={iframeRef}
           title={isNative ? 'Adsterra Native In-Feed Ad' : 'Adsterra 320x50 Banner Ad'}
           srcDoc={iframeSrcDoc}

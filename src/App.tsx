@@ -31,6 +31,7 @@ import { ShareModal } from './components/ShareModal';
 import { AdminChatModal } from './components/AdminChatModal';
 import { DirectMessengerView } from './components/DirectMessengerView';
 import { PromoDemoModal } from './components/PromoDemoModal';
+import { TimedAudioAdToast } from './components/TimedAudioAdToast';
 import {
   fetchSupabaseStories,
   insertSupabaseStory,
@@ -478,6 +479,7 @@ export default function App() {
     return null;
   });
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [adTriggerSignal, setAdTriggerSignal] = useState<number>(0);
 
   const [isNoCreditsModalOpen, setIsNoCreditsModalOpen] = useState(false);
   const [requiredCredits, setRequiredCredits] = useState(0);
@@ -1275,6 +1277,7 @@ export default function App() {
         isPlaying={isPlaying}
         setIsPlaying={setIsPlaying}
         onEnded={() => {
+          setAdTriggerSignal((prev) => prev + 1);
           if (!currentStory) return;
           const sameTierList = stories.filter((s) => s.isMature === currentStory.isMature);
           const currentIndex = sameTierList.findIndex((s) => s.id === currentStory.id);
@@ -1306,6 +1309,13 @@ export default function App() {
           setIsPlaying(false);
           setCurrentStory(null);
         }}
+      />
+
+      <TimedAudioAdToast
+        isPlaying={isPlaying}
+        hasActiveAudio={Boolean(currentStory)}
+        currentTab={currentTab}
+        triggerSignal={adTriggerSignal}
       />
 
       {/* Single Bottom Center Red Editor Button */}
