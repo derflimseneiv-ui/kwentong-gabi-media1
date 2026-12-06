@@ -1,1 +1,20 @@
 @import "tailwindcss";
+
+/* Ensure no floating or injected third-party ad iframe overlays top header or modal controls */
+iframe[src*="bicea.org"],
+iframe[src*="quge5.com"],
+iframe[src*="5gvci.com"],
+div[id*="container-"] {
+  max-width: 100% !important;
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  z-index: 1 !important;
+  margin: 0 auto !important;
+}
+
+header.sticky {
+  z-index: 50 !important;
+}
