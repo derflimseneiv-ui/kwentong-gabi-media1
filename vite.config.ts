@@ -11,6 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        filename: 'pwa-sw.js',
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
         manifest: {
@@ -42,7 +43,7 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/sw\.js$/],
         },
         devOptions: {
           enabled: true,
@@ -51,7 +52,7 @@ export default defineConfig(() => {
       }),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // in production builds. Also copies sw.js for Monetag service worker.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -64,6 +65,10 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const rootSw = path.resolve(__dirname, 'sw.js');
+          if (fs.existsSync(distDir) && fs.existsSync(rootSw)) {
+            fs.copyFileSync(rootSw, path.resolve(distDir, 'sw.js'));
           }
         },
       },

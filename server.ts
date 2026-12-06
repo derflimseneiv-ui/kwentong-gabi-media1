@@ -184,6 +184,17 @@ async function startServer() {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '4mb' }));
 
+  app.get('/sw.js', (_req: Request, res: Response) => {
+    const swPath = path.resolve(__dirname, 'sw.js');
+    if (fs.existsSync(swPath)) {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Service-Worker-Allowed', '/');
+      res.sendFile(swPath);
+      return;
+    }
+    res.status(404).send('// sw.js not found');
+  });
+
   // ============================================================================
   // Cloudflare R2 Direct Upload Presign Route
   // ============================================================================

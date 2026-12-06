@@ -231,6 +231,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
           </div>
           <a
             href={adBanners[0].url}
+            target="_blank"
+            rel="noopener noreferrer"
             className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow transition-colors shrink-0"
           >
             {adBanners[0].ctaText}
@@ -331,7 +333,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {rankedStories.map((story, index) => {
-              const showAdAfter = (index + 1) % 4 === 0;
+              const showAdAfter = index === 1 || (index > 1 && (index - 1) % 4 === 0);
+              const adVariant = Math.floor(index / 4) % 2 === 0 ? 'banner' : 'native';
               return (
                 <React.Fragment key={story.id}>
                   <StoryCard
@@ -354,7 +357,14 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   />
                   {showAdAfter && (
                     <div className="md:col-span-2">
-                      <MonetagAdBanner title="KwentongGabi Community Spotlight" />
+                      <MonetagAdBanner
+                        variant={adVariant}
+                        title={
+                          adVariant === 'banner'
+                            ? 'Sponsored • KwentongGabi Partner'
+                            : 'Recommended Offer • KwentongGabi'
+                        }
+                      />
                     </div>
                   )}
                 </React.Fragment>

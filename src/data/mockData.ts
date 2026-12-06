@@ -140,18 +140,18 @@ export const INITIAL_STORIES: AudioStory[] = [
 export const MOCK_AD_BANNERS: AdBanner[] = [
   {
     id: 'ad_1',
-    title: 'Midnight Kape & Serenade',
-    subtitle: 'Brew your favorite Barako coffee while listening to late-night horror.',
-    ctaText: 'Shop Brews',
-    url: '#',
+    title: 'Sponsored Partner Spotlight',
+    subtitle: 'Tuklasin ang mga trending offers habang nakikinig ng KwentongGabi.',
+    ctaText: 'Visit Sponsor',
+    url: 'https://arwf.org/4/124ee1f36de241c7343b305485326811',
     bgColor: 'from-amber-900/40 to-stone-900/80 border-amber-500/30',
   },
   {
     id: 'ad_2',
-    title: 'Pinoy Podcasters Community',
-    subtitle: 'Join over 50,000 midnight storytellers on Discord & Telegram.',
-    ctaText: 'Join Server',
-    url: '#',
+    title: 'Late-Night Listener Deals',
+    subtitle: 'Suportahan ang libre at tuloy-tuloy na audio stories sa KwentongGabi.',
+    ctaText: 'Learn More',
+    url: 'https://arwf.org/4/124ee1f36de241c7343b305485326811',
     bgColor: 'from-rose-950/40 to-zinc-900/80 border-rose-500/30',
   },
 ];
