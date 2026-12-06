@@ -24,7 +24,7 @@ export const ApiDiagnosticsView: React.FC = () => {
           fileName: 'diagnostics_test.mp3',
           contentType: 'audio/mpeg',
           fileSize: 1024,
-          creatorId: 'user_owner_flimzkie',
+          creatorId: '00000000-0000-4000-a000-000000000001',
         }),
       });
 

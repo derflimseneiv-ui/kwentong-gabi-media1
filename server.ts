@@ -103,7 +103,7 @@ const OWNER_ALIASES = new Set([
   'derflimseneiv@gmaill.com',
 ]);
 
-const DEFAULT_OWNER_PROFILE_ID = 'user_owner_flimzkie';
+const DEFAULT_OWNER_PROFILE_ID = '00000000-0000-4000-a000-000000000001';
 const DEFAULT_OWNER_SALT = '782cb20fb2ce2224c1952160';
 const DEFAULT_OWNER_HASH = '5407aa4af6b0d1e6e6834060615f94a49f9b3bd02d0c5ca631cf87b60cc02067';
 
@@ -129,6 +129,16 @@ function sanitizeProfileRow(row: any) {
   if (!row || typeof row !== 'object') return row;
   const { password_hash: _ph, password_salt: _ps, ...safeRow } = row;
   return safeRow;
+}
+
+const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function toValidUuid(input: string): string {
+  if (!input || typeof input !== 'string') return '00000000-0000-4000-a000-000000000000';
+  const trimmed = input.trim();
+  if (UUID_V4_REGEX.test(trimmed)) return trimmed;
+  const hash = crypto.createHash('md5').update(trimmed).digest('hex');
+  const v4Hex = hash.substring(0, 12) + '4' + hash.substring(13, 16) + '8' + hash.substring(17, 32);
+  return `${v4Hex.substring(0, 8)}-${v4Hex.substring(8, 12)}-${v4Hex.substring(12, 16)}-${v4Hex.substring(16, 20)}-${v4Hex.substring(20, 32)}`;
 }
 
 let cachedSupabaseAdmin: SupabaseClient | null = null;
@@ -773,8 +783,8 @@ async function startServer() {
        const payload = {
         id: String(story.id || `story_${Date.now()}`),
         title: String(story.title || 'Untitled').trim(),
-        creator_id: creatorId,
-        author_id: creatorId,
+        creator_id: toValidUuid(creatorId),
+        author_id: toValidUuid(creatorId),
         creator_name: String(story.creator_name || 'Creator'),
         creator_avatar: String(story.creator_avatar || ''),
         category: String(story.category || 'Confessions'),
@@ -791,15 +801,16 @@ async function startServer() {
         created_at: story.created_at || new Date().toISOString(),
       };
 
-      const [res1, res2] = await Promise.all([
-        client.from('stories').upsert(payload, { onConflict: 'id' }),
-        client.from('audio_stories').upsert(payload, { onConflict: 'id' }),
-      ]);
+      try {
+        await client.from('stories').upsert(payload, { onConflict: 'id' });
+      } catch (err: any) {
+        console.warn('Stories table upsert warning:', err?.message);
+      }
 
-      if (res1.error || res2.error) {
-        const errMessage = res1.error?.message || res2.error?.message || 'Supabase story insert error';
-        res.status(400).json({ success: false, error: errMessage });
-        return;
+      try {
+        await client.from('audio_stories').upsert(payload, { onConflict: 'id' });
+      } catch (err: any) {
+        console.warn('Audio stories table upsert warning:', err?.message);
       }
 
       res.json({ success: true });

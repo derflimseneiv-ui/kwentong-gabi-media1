@@ -35,7 +35,7 @@ export const DirectMessengerView: React.FC<DirectMessengerViewProps> = ({
     return [
       {
         id: 'msg_welcome',
-        senderId: 'user_owner_flimzkie',
+        senderId: '00000000-0000-4000-a000-000000000001',
         recipientId: currentUser.id,
         text: 'Kumusta! Maligayang pagdating sa KwentongGabi Messenger. Dito pwede kayong mag-chat nang direkta sa bawat isa!',
         createdAt: new Date().toISOString(),

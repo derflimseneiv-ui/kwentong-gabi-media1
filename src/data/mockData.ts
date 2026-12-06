@@ -1,7 +1,7 @@
 import { AudioStory, UserProfile, AdBanner } from '../types';
 
 export const OWNER_PROFILE: UserProfile = {
-  id: 'user_owner_flimzkie',
+  id: '00000000-0000-4000-a000-000000000001',
   name: 'derfflim',
   email: 'derflimsenein@gmaill.com',
   avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
