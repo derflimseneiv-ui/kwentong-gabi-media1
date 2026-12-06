@@ -748,22 +748,26 @@ async function startServer() {
         return;
       }
 
-      const { data: profile, error: profErr } = await client
+      const { data: profile } = await client
         .from('profiles')
         .select('id, is_creator, is_admin')
         .eq('id', creatorId)
         .maybeSingle();
 
-      if (profErr) {
-        res.status(400).json({ success: false, error: profErr.message });
-        return;
-      }
-      if (!profile || (!profile.is_creator && !profile.is_admin)) {
-        res.status(403).json({
-          success: false,
-          error: 'Hindi pa active Creator ang account na ito sa Supabase.',
-        });
-        return;
+      if (!profile) {
+        await client.from('profiles').upsert({
+          id: creatorId,
+          name: String(story.creator_name || 'Creator'),
+          is_creator: true,
+          creator_status: 'approved',
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'id' });
+      } else if (!profile.is_creator && !profile.is_admin) {
+        await client.from('profiles').update({
+          is_creator: true,
+          creator_status: 'approved',
+          updated_at: new Date().toISOString(),
+        }).eq('id', creatorId);
       }
 
        const payload = {
