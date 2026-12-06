@@ -718,6 +718,21 @@ export default function App() {
     }
   };
 
+  const handleUpgradeFreeCreator = async () => {
+    if (user.id === 'guest_listener') {
+      setIsAuthModalOpen(true);
+      showToast('Mag-log in o mag-sign up muna bago maging Creator.', 5000, 'error');
+      return;
+    }
+    setUser((prev) => ({ ...prev, isCreator: true, creatorStatus: 'approved' as const }));
+    setUsersList((prev) =>
+      prev.map((u) => (u.id === user.id ? { ...u, isCreator: true, creatorStatus: 'approved' as const } : u))
+    );
+    const updated: UserProfile = { ...user, isCreator: true, creatorStatus: 'approved' };
+    await upsertSupabaseProfile(updated);
+    showToast('Libre at matagumpay kang naging Creator! Pwede ka nang mag-post at mag-upload ng mga kwento.');
+  };
+
   const handleSubmitCreditRequest = async (
     type: 'topup' | 'creator_pass',
     amount: number,
@@ -1199,6 +1214,7 @@ export default function App() {
             }}
             onOpenPayoutModal={() => setIsPayoutModalOpen(true)}
             onMarkNotificationsRead={handleMarkNotificationsRead}
+            onUpgradeFreeCreator={handleUpgradeFreeCreator}
           />
         )}
 
@@ -1206,10 +1222,7 @@ export default function App() {
           <CreatorStudioView
             user={user}
             onPostStory={handlePostStory}
-            onRequestCreatorPass={() => {
-              setGcashModalType('creator_pass');
-              setIsGCashModalOpen(true);
-            }}
+            onRequestCreatorPass={handleUpgradeFreeCreator}
           />
         )}
 

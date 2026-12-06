@@ -22,6 +22,7 @@ interface WalletViewProps {
   onOpenGCashModal: (type?: 'topup' | 'creator_pass') => void;
   onOpenPayoutModal: () => void;
   onMarkNotificationsRead: () => void;
+  onUpgradeFreeCreator: () => void;
 }
 
 export const WalletView: React.FC<WalletViewProps> = ({
@@ -32,6 +33,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
   onOpenGCashModal,
   onOpenPayoutModal,
   onMarkNotificationsRead,
+  onUpgradeFreeCreator,
 }) => {
   const [copiedRef, setCopiedRef] = useState(false);
 
@@ -155,15 +157,15 @@ export const WalletView: React.FC<WalletViewProps> = ({
           </div>
 
           <p className="text-xs text-zinc-400 leading-relaxed">
-            Mag-unlock bilang Creator sa pamamagitan ng ₱100 GCash pass (09281814822) at maghintay ng admin confirmation para makapag-post, kumita ng 50/50 split sa Earnings, at makapag-request ng payout (₱50 pataas)!
+            Ngayon ay <strong>LIBRE NA</strong> maging Creator! Maging active creator agad nang walang bayad para makapag-post ng mga kwento, kumita ng 50/50 split sa Earnings, at mag-request ng payout (₱50 pataas)!
           </p>
 
           {!user.isCreator && (
             <button
-              onClick={() => onOpenGCashModal('creator_pass')}
-              className="w-full py-3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-2"
+              onClick={onUpgradeFreeCreator}
+              className="w-full py-3.5 bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4" /> Kunin ang Creator Pass (₱100)
+              <ShieldCheck className="w-4 h-4" /> Kunin ang Creator Pass (LIBRE NA)
             </button>
           )}
         </div>

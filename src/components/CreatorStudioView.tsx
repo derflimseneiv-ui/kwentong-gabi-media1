@@ -436,41 +436,6 @@ export const CreatorStudioView: React.FC<CreatorStudioViewProps> = ({
     }
   };
 
-  if (!user.isCreator && !user.isAdmin) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-12 text-center space-y-6 animate-fade-in">
-        <div className="w-20 h-20 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto text-amber-400">
-          <Sparkles className="w-10 h-10" />
-        </div>
-        <div className="space-y-2">
-          <h2 className="text-2xl font-bold text-zinc-100">Creator Account Required</h2>
-          <p className="text-sm text-zinc-400 max-w-md mx-auto">
-            Ang mga verified Creator lamang ang maaaring mag-post ng kwento (kasama ang 18+ Vault)
-            at kumita sa 50/50 split mula sa tips at unlocks!
-          </p>
-        </div>
-
-        <div className="p-4 bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md mx-auto space-y-3 text-left">
-          <div className="flex items-center justify-between text-xs text-zinc-300">
-            <span>₱100 Creator Pass (GCash):</span>
-            <span className="text-amber-400 font-bold">09281814822</span>
-          </div>
-          <div className="text-[11px] text-zinc-400">
-            Magbayad ng ₱100 sa GCash at maghintay ng confirmation mula sa Admin upang ma-unlock
-            ang iyong Creator account.
-          </div>
-        </div>
-
-        <button
-          onClick={onRequestCreatorPass}
-          className="px-6 py-3 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-amber-950/50 transition-all"
-        >
-          Kunin ang Creator Pass (₱100 via GCash)
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 pb-28 animate-fade-in">
       <div className="flex items-center justify-between mb-6 border-b border-zinc-800 pb-4">
