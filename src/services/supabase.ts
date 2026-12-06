@@ -829,6 +829,7 @@ export async function insertSupabaseStory(
     id: finalStory.id,
     title: finalStory.title,
     creator_id: finalStory.creatorId,
+    author_id: finalStory.creatorId,
     creator_name: finalStory.creatorName,
     creator_avatar: finalStory.creatorAvatar,
     category: finalStory.category,

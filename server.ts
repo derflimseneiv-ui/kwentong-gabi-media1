@@ -766,10 +766,11 @@ async function startServer() {
         return;
       }
 
-      const payload = {
+       const payload = {
         id: String(story.id || `story_${Date.now()}`),
         title: String(story.title || 'Untitled').trim(),
         creator_id: creatorId,
+        author_id: creatorId,
         creator_name: String(story.creator_name || 'Creator'),
         creator_avatar: String(story.creator_avatar || ''),
         category: String(story.category || 'Confessions'),
