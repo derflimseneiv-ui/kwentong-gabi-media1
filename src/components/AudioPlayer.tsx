@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Pause, Play, Volume2, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pause, Play, X } from 'lucide-react';
 import { AudioStory } from '../types';
 import defaultStoryCover from '../assets/images/default_story_reader_1796286475267.jpg';
 
@@ -293,6 +293,24 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             {totalSecs > 0 ? formatTime(totalSecs) : currentStory.duration}
           </span>
         </div>
+
+        {/* Non-intrusive Audio Companion Sponsor Bar */}
+        <a
+          href="https://arwf.org/4/124ee1f36de241c7343b305485326811"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-between gap-2 pt-1.5 border-t border-zinc-800/70 text-[10px] text-zinc-400 hover:text-amber-300 transition-colors"
+        >
+          <span className="flex items-center gap-1.5 truncate">
+            <span className="px-1 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded font-extrabold uppercase text-[9px] shrink-0">
+              Ad
+            </span>
+            <span className="truncate">Suportahan ang libreng kwento • Partner Offer</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-amber-400 font-semibold shrink-0">
+            Buksan <ExternalLink className="w-2.5 h-2.5" />
+          </span>
+        </a>
       </div>
     </div>
   );

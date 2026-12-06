@@ -223,11 +223,11 @@ export const FeedView: React.FC<FeedViewProps> = ({
 
       {/* Ad Banner Slot */}
       {adBanners.length > 0 && (
-        <div className={`p-5 rounded-2xl border bg-gradient-to-r ${adBanners[0].bgColor} flex items-center justify-between shadow-xl`}>
-          <div className="space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">Sponsored</span>
-            <h3 className="text-sm md:text-base font-bold text-zinc-100">{adBanners[0].title}</h3>
-            <p className="text-xs text-zinc-400">{adBanners[0].subtitle}</p>
+        <div className={`p-4 sm:p-5 rounded-2xl border bg-gradient-to-r ${adBanners[0].bgColor} flex items-center justify-between gap-3 shadow-xl`}>
+          <div className="space-y-1 min-w-0">
+            <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">Ad • Sponsored</span>
+            <h3 className="text-sm md:text-base font-bold text-zinc-100 truncate">{adBanners[0].title}</h3>
+            <p className="text-xs text-zinc-400 line-clamp-2">{adBanners[0].subtitle}</p>
           </div>
           <a
             href={adBanners[0].url}

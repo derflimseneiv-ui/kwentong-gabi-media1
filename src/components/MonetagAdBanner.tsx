@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ExternalLink, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ExternalLink, Headphones, Radio, Sparkles } from 'lucide-react';
 
 interface MonetagAdBannerProps {
   variant?: 'banner' | 'native';
@@ -13,12 +13,26 @@ const MONETAG_SPONSOR_URL = 'https://arwf.org/4/124ee1f36de241c7343b305485326811
 
 export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
   variant = 'banner',
-  title = 'Sponsored Partner Spotlight',
-  subtitle = 'Suportahan ang mga libreng kwento sa pamamagitan ng aming partners.',
-  ctaText = 'Visit Sponsor',
+  title,
+  subtitle,
+  ctaText = 'Buksan',
   sponsorUrl = MONETAG_SPONSOR_URL,
 }) => {
   const isNative = variant === 'native';
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [hasExternalFill, setHasExternalFill] = useState(false);
+
+  const displayTitle =
+    title ||
+    (isNative
+      ? 'Late-Night Listener Deals • Partner Offer'
+      : 'Audio Companion Sponsor • KwentongGabi');
+
+  const displaySubtitle =
+    subtitle ||
+    (isNative
+      ? 'Suportahan ang mga Filipino voice creators para manatiling libre ang Episode 1.'
+      : 'Sulitin ang midnight listening session — i-check ang featured partner ngayon.');
 
   const iframeSrcDoc = useMemo(() => {
     if (isNative) {
@@ -83,25 +97,53 @@ export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
 </html>`;
   }, [isNative]);
 
+  const checkAdFill = () => {
+    try {
+      const doc = iframeRef.current?.contentDocument;
+      if (!doc || !doc.body) return;
+      const renderedNode = doc.body.querySelector('iframe, img, ins, a[href], div > *');
+      if (renderedNode) {
+        const rect = renderedNode.getBoundingClientRect();
+        if (rect.width >= 40 && rect.height >= 20) {
+          setHasExternalFill(true);
+        }
+      }
+    } catch {
+      // Ignore cross-origin check failures
+    }
+  };
+
+  useEffect(() => {
+    setHasExternalFill(false);
+    const t1 = window.setTimeout(checkAdFill, 900);
+    const t2 = window.setTimeout(checkAdFill, 2600);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [iframeSrcDoc]);
+
   return (
     <aside
       aria-label="Sponsored Advertisement"
-      className="relative z-1 w-full my-2 p-4 bg-gradient-to-r from-zinc-900 via-zinc-950 to-zinc-900 border border-zinc-800/90 rounded-2xl shadow-lg flex flex-col gap-3 overflow-hidden"
+      className="relative z-1 w-full my-2 p-4 bg-gradient-to-r from-zinc-900/95 via-zinc-950 to-zinc-900/95 border border-amber-500/25 rounded-2xl shadow-lg flex flex-col gap-3 overflow-hidden"
     >
-      {/* YouTube-style in-feed sponsored header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 bg-gradient-to-br from-amber-500/20 to-rose-500/20 border border-amber-500/30 rounded-xl text-amber-400 shrink-0">
-            <Sparkles className="w-4 h-4" />
+      {/* YouTube / Spotify-style audio sponsor header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 via-rose-500/20 to-purple-500/20 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0 shadow-inner">
+            {isNative ? <Radio className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-extrabold px-1.5 py-0.5 bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded uppercase tracking-wider shrink-0">
+              <span className="text-[10px] font-extrabold px-1.5 py-0.5 bg-amber-500 text-zinc-950 rounded uppercase tracking-wider shrink-0">
                 Ad
               </span>
-              <span className="text-xs font-bold text-zinc-100 truncate">{title}</span>
+              <span className="text-xs sm:text-sm font-bold text-zinc-100 truncate">
+                {displayTitle}
+              </span>
             </div>
-            <p className="text-[11px] text-zinc-400 mt-0.5 truncate">{subtitle}</p>
+            <p className="text-[11px] text-zinc-400 mt-0.5 line-clamp-1">{displaySubtitle}</p>
           </div>
         </div>
 
@@ -109,28 +151,62 @@ export const MonetagAdBanner: React.FC<MonetagAdBannerProps> = ({
           href={sponsorUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-[11px] rounded-xl shadow transition-colors inline-flex items-center gap-1 shrink-0"
+          className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-zinc-950 font-extrabold text-xs rounded-xl shadow-md transition-all inline-flex items-center gap-1.5 shrink-0"
         >
           <span>{ctaText}</span>
-          <ExternalLink className="w-3 h-3" />
+          <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </div>
 
-      {/* Sandboxed in-feed ad frame (cannot overlap header or hijack scroll/taps) */}
+      {/* Live Adsterra Container (auto-reveals when external creative fills; otherwise shows clickable audio-native banner) */}
       <div
-        className={`w-full flex items-center justify-center rounded-xl bg-black/50 border border-zinc-800/70 overflow-hidden ${
-          isNative ? 'min-h-[60px]' : 'min-h-[54px]'
+        className={`relative w-full rounded-xl border border-zinc-800/80 overflow-hidden transition-all ${
+          hasExternalFill
+            ? isNative
+              ? 'min-h-[60px] bg-black/40 flex items-center justify-center'
+              : 'min-h-[52px] bg-black/40 flex items-center justify-center'
+            : 'min-h-[52px] bg-gradient-to-r from-zinc-900 via-amber-950/20 to-zinc-900'
         }`}
       >
+        {!hasExternalFill && (
+          <a
+            href={sponsorUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full min-h-[52px] px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-amber-500/10 transition-colors group"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-zinc-200 truncate group-hover:text-amber-300 transition-colors">
+                  {isNative
+                    ? '☕ Midnight Kape, Earbuds & Listener Perks'
+                    : '🎧 KwentongGabi Sponsored Spotlight • Free Episode Support'}
+                </div>
+                <div className="text-[10px] text-zinc-400 truncate">
+                  I-tap dito para makita ang special sponsor offer (Walang pop-up sa pag-scroll)
+                </div>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold text-amber-400 shrink-0 flex items-center gap-1">
+              Tingnan <ExternalLink className="w-3 h-3" />
+            </span>
+          </a>
+        )}
+
         <iframe
+          ref={iframeRef}
           title={isNative ? 'Adsterra Native In-Feed Ad' : 'Adsterra 320x50 Banner Ad'}
           srcDoc={iframeSrcDoc}
-          sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+          onLoad={checkAdFill}
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           loading="lazy"
           scrolling="no"
-          className={`border-0 max-w-full block ${
-            isNative ? 'w-[320px] h-[60px]' : 'w-[320px] h-[50px]'
-          }`}
+          className={
+            hasExternalFill
+              ? `border-0 max-w-full block ${isNative ? 'w-[320px] h-[60px]' : 'w-[320px] h-[50px]'}`
+              : 'w-0 h-0 border-0 opacity-0 pointer-events-none absolute'
+          }
         />
       </div>
     </aside>
