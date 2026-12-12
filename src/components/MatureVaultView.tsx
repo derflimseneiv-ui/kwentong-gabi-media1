@@ -1,15 +1,31 @@
 import React, { useState, useMemo } from 'react';
-import { ShieldAlert, Flame, CheckCircle2, Sparkles, Users, Clock, Search } from 'lucide-react';
+import { ShieldAlert, Flame, CheckCircle2, Sparkles, Users, Clock, Search, Volume2, VolumeX, Moon, X } from 'lucide-react';
 import { AudioStory, UserProfile, FeedSortMode, UserAlgorithmProfile } from '../types';
 import { StoryCard } from './StoryCard';
 import { MonetagAdBanner } from './MonetagAdBanner';
 import { rankStories } from '../utils/algorithm';
+import { formatDurationSeconds, getPublicCreatorName, getStoryTeaser } from '../utils/privacy';
+import { StoryPlaybackProgress } from '../utils/playbackProgress';
+import { SLEEP_TIMER_OPTIONS, SleepTimerMode } from './AudioPlayer';
 
 interface MatureVaultViewProps {
   stories: AudioStory[];
   user: UserProfile;
   currentStoryId: string | null;
+  highlightedStoryId?: string | null;
   isPlaying: boolean;
+  playbackTime: number;
+  playbackDuration: number;
+  playbackError?: string | null;
+  storyProgressMap?: Record<string, StoryPlaybackProgress>;
+  onSeekAudio: (time: number) => void;
+  sleepMode: SleepTimerMode;
+  sleepRemainingSec: number | null;
+  onSelectSleepMode: (mode: SleepTimerMode) => void;
+  ambienceEnabled: boolean;
+  ambienceVolume: number;
+  onToggleAmbience: () => void;
+  onChangeAmbienceVolume: (vol: number) => void;
   likedStoryIds: string[];
   followedCreatorIds: string[];
   commentsCountByStory: Record<string, number>;
@@ -24,13 +40,28 @@ interface MatureVaultViewProps {
   onOpenCreatorProfile: (creatorId: string, creatorName: string, creatorAvatar: string) => void;
   onOpenComments: (story: AudioStory) => void;
   onOpenShare: (story: AudioStory) => void;
+  onDownloadVideo?: (story: AudioStory) => void;
+  exportingStoryId?: string | null;
 }
 
 export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
   stories,
   user,
   currentStoryId,
+  highlightedStoryId = null,
   isPlaying,
+  playbackTime,
+  playbackDuration,
+  playbackError = null,
+  storyProgressMap = {},
+  onSeekAudio,
+  sleepMode,
+  sleepRemainingSec,
+  onSelectSleepMode,
+  ambienceEnabled,
+  ambienceVolume,
+  onToggleAmbience,
+  onChangeAmbienceVolume,
   likedStoryIds,
   followedCreatorIds,
   commentsCountByStory,
@@ -45,6 +76,8 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
   onOpenCreatorProfile,
   onOpenComments,
   onOpenShare,
+  onDownloadVideo,
+  exportingStoryId = null,
 }) => {
   const [isAgeVerified, setIsAgeVerified] = useState(false);
   const [sortMode, setSortMode] = useState<FeedSortMode>('for_you');
@@ -62,7 +95,13 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
     const matureStories = stories.filter((s) => {
       if (!s.isMature && s.category !== 'Mature') return false;
       if (!q) return true;
-      return s.title.toLowerCase().includes(q) || s.creatorName.toLowerCase().includes(q);
+      const safeCreator = getPublicCreatorName(s.creatorName, s.creatorId).toLowerCase();
+      const teaser = getStoryTeaser(s.script).toLowerCase();
+      return (
+        s.title.toLowerCase().includes(q) ||
+        safeCreator.includes(q) ||
+        teaser.includes(q)
+      );
     });
     return rankStories({
       stories: matureStories,
@@ -124,36 +163,100 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
 
       {/* Search & Algorithm Sort Mode Selector */}
       <div className="space-y-3">
-        <div className="relative">
-          <Search className="absolute left-4 top-3.5 w-4 h-4 text-zinc-400" />
+        <div className="relative flex items-center">
+          <Search className="absolute left-4 w-4 h-4 text-amber-400/80 pointer-events-none" />
           <input
             type="text"
-            placeholder="Hanapin sa 18+ Vault (pamagat o creator)..."
+            placeholder="Hanapin sa 18+ Vault (pamagat, creator, o caption)..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-zinc-900/90 border border-zinc-800 rounded-2xl text-zinc-100 text-sm focus:outline-none focus:border-rose-500 shadow-inner"
+            className="w-full pl-11 pr-11 py-3 bg-[#150a0f] border border-[#3a1d26] rounded-2xl text-zinc-100 placeholder:text-zinc-500 text-sm focus:outline-none focus:border-amber-400 shadow-inner"
           />
+          {searchTerm.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="absolute right-2 min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-[#26121b] transition-colors"
+              aria-label="I-clear ang search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {sortOptions.map((opt) => {
-          const Icon = opt.icon;
-          const active = sortMode === opt.id;
-          return (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {sortOptions.map((opt) => {
+              const Icon = opt.icon;
+              const active = sortMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => setSortMode(opt.id)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all ${
+                    active
+                      ? 'bg-rose-600 text-white shadow'
+                      : 'bg-zinc-950 hover:bg-zinc-900 text-zinc-400 border border-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 bg-[#150a0f] border border-[#3a1d26] rounded-2xl px-3 py-1.5 shrink-0">
             <button
-              key={opt.id}
-              onClick={() => setSortMode(opt.id)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all ${
-                active
-                  ? 'bg-rose-600 text-white shadow'
-                  : 'bg-zinc-950 hover:bg-zinc-900 text-zinc-400 border border-zinc-800'
+              type="button"
+              onClick={onToggleAmbience}
+              className={`min-h-[32px] px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                ambienceEnabled
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                  : 'bg-zinc-900 text-zinc-400 border border-zinc-800'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {opt.label}
+              {ambienceEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+              )}
+              <span>Auto-Ambience: {ambienceEnabled ? 'On' : 'Off'}</span>
             </button>
-          );
-        })}
+
+            {ambienceEnabled && (
+              <input
+                type="range"
+                aria-label="Background ambience volume"
+                min={0.05}
+                max={0.45}
+                step={0.01}
+                value={ambienceVolume}
+                onChange={(e) => onChangeAmbienceVolume(Number(e.target.value))}
+                className="w-16 accent-amber-400 cursor-pointer"
+              />
+            )}
+
+            <div className="flex items-center gap-1 border-l border-[#3a1d26] pl-2.5">
+              <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <select
+                aria-label="Sleep timer"
+                value={sleepMode}
+                onChange={(e) => onSelectSleepMode(e.target.value as SleepTimerMode)}
+                className="bg-transparent text-[11px] font-mono font-semibold text-zinc-200 focus:outline-none cursor-pointer"
+              >
+                {SLEEP_TIMER_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="bg-zinc-950 text-zinc-100">
+                    {opt.id === 'off'
+                      ? 'Sleep: Off'
+                      : opt.id === sleepMode && sleepRemainingSec !== null
+                      ? `Sleep: ${formatDurationSeconds(sleepRemainingSec)}`
+                      : `Sleep: ${opt.label}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -166,16 +269,48 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
           <span className="text-xs text-rose-400 font-mono">{rankedMatureStories.length} mature stories</span>
         </div>
 
+        {rankedMatureStories.length === 0 ? (
+          <div className="p-8 bg-[#150a0f]/80 border border-[#3a1d26] rounded-3xl text-center space-y-3">
+            <p className="text-sm font-bold text-zinc-200">
+              {searchTerm.trim()
+                ? `Walang nahanap sa 18+ Vault para sa "${searchTerm.trim()}".`
+                : 'Wala pang kwento sa kategoryang ito.'}
+            </p>
+            {searchTerm.trim() && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="min-h-[40px] px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold rounded-xl transition-colors"
+              >
+                I-clear ang Search
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {rankedMatureStories.map((story, index) => {
-            const showAdAfter = index === 1 || (index > 1 && (index - 1) % 4 === 0);
+            const showAdAfter = !user.isAdmin && (index + 1) % 4 === 0;
             return (
               <React.Fragment key={story.id}>
                 <StoryCard
                   story={story}
                   user={user}
                   isMatureTheme
+                  isCurrentStory={currentStoryId === story.id}
+                  isHighlighted={highlightedStoryId === story.id}
                   isPlayingThis={currentStoryId === story.id && isPlaying}
+                  playbackTime={currentStoryId === story.id ? playbackTime : 0}
+                  playbackDuration={currentStoryId === story.id ? playbackDuration : 0}
+                  playbackError={currentStoryId === story.id ? playbackError : null}
+                  savedProgressTime={storyProgressMap[story.id]?.currentTime || 0}
+                  onSeekAudio={onSeekAudio}
+                  sleepMode={sleepMode}
+                  sleepRemainingSec={sleepRemainingSec}
+                  onSelectSleepMode={onSelectSleepMode}
+                  ambienceEnabled={ambienceEnabled}
+                  ambienceVolume={ambienceVolume}
+                  onToggleAmbience={onToggleAmbience}
+                  onChangeAmbienceVolume={onChangeAmbienceVolume}
                   isLiked={likedStoryIds.includes(story.id)}
                   isFollowing={followedCreatorIds.includes(story.creatorId)}
                   commentsCount={commentsCountByStory[story.id] || 0}
@@ -189,6 +324,8 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
                   onOpenCreatorProfile={onOpenCreatorProfile}
                   onOpenComments={onOpenComments}
                   onOpenShare={onOpenShare}
+                  onDownloadVideo={user.isAdmin ? onDownloadVideo : undefined}
+                  exportingStoryId={exportingStoryId}
                 />
                 {showAdAfter && (
                   <div className="md:col-span-2">
@@ -202,6 +339,7 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
             );
           })}
         </div>
+        )}
       </div>
     </div>
   );

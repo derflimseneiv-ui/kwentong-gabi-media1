@@ -15,10 +15,15 @@ import {
   Clock,
   MessageCircle,
   Mic,
+  Film,
+  Download,
+  Square,
 } from 'lucide-react';
 import { CreditRequest, PayoutRequest, AudioStory, UserProfile } from '../types';
 import { getStoredSupabaseConfig, saveSupabaseConfig, testAndSyncSupabase } from '../services/supabase';
 import { ApiDiagnosticsView } from './ApiDiagnosticsView';
+import { getPublicCreatorName } from '../utils/privacy';
+import { exportStoryAsVideo } from '../utils/videoExporter';
 
 interface AdminDashboardViewProps {
   creditRequests: CreditRequest[];
@@ -32,6 +37,10 @@ interface AdminDashboardViewProps {
   onDeleteStory: (storyId: string) => void;
   usersList: UserProfile[];
   onDeleteUser: (userId: string) => void;
+  adminId?: string;
+  isAdmin?: boolean;
+  onDownloadVideo?: (story: AudioStory) => void;
+  exportingStoryId?: string | null;
   onOpenAdminChat?: () => void;
   onOpenMyPosts?: () => void;
   onSyncNow?: () => Promise<void> | void;
@@ -49,6 +58,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onDeleteStory,
   usersList,
   onDeleteUser,
+  adminId = '',
+  isAdmin = true,
+  onDownloadVideo,
+  exportingStoryId = null,
   onOpenAdminChat,
   onOpenMyPosts,
   onSyncNow,
@@ -64,6 +77,81 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [payoutFilter, setPayoutFilter] = useState<'all' | 'Pending' | 'Approved'>('all');
   const [confirmDeleteStoryId, setConfirmDeleteStoryId] = useState<string | null>(null);
   const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
+
+  // Batch YouTube Video Export state (Admin Only)
+  const [batchCategory, setBatchCategory] = useState<'All' | AudioStory['category']>('All');
+  const [excludeMatureForBatch, setExcludeMatureForBatch] = useState(true);
+  const [exportLengthMode, setExportLengthMode] = useState<'full' | '60s'>('full');
+  const [batchIncludeAmbience, setBatchIncludeAmbience] = useState(true);
+  const [isBatchExporting, setIsBatchExporting] = useState(false);
+  const [batchProgressText, setBatchProgressText] = useState<string | null>(null);
+  const [batchPercent, setBatchPercent] = useState(0);
+  const batchAbortRef = React.useRef<AbortController | null>(null);
+
+  const batchEligibleStories = stories.filter((s) => {
+    if (!s.audioUrl) return false;
+    if (excludeMatureForBatch && (s.isMature || s.category === 'Mature')) return false;
+    if (batchCategory !== 'All' && s.category !== batchCategory) return false;
+    return true;
+  });
+
+  const handleBatchDownloadAll = async () => {
+    if (!isAdmin || isBatchExporting || batchEligibleStories.length === 0) return;
+    const controller = new AbortController();
+    batchAbortRef.current = controller;
+    setIsBatchExporting(true);
+    setBatchPercent(0);
+
+    let completedCount = 0;
+    let fallbackCount = 0;
+
+    for (let i = 0; i < batchEligibleStories.length; i++) {
+      if (controller.signal.aborted) break;
+      const target = batchEligibleStories[i];
+      setBatchProgressText(
+        `Story ${i + 1} ng ${batchEligibleStories.length}: Inihahanda ang "${target.title}"...`
+      );
+
+      const res = await exportStoryAsVideo({
+        story: target,
+        adminId,
+        maxClipSeconds: exportLengthMode === '60s' ? 60 : undefined,
+        includeAmbience: batchIncludeAmbience,
+        signal: controller.signal,
+        onProgress: (pct, statusText) => {
+          const overall = Math.round(((i + pct / 100) / batchEligibleStories.length) * 100);
+          setBatchPercent(overall);
+          setBatchProgressText(
+            `Story ${i + 1}/${batchEligibleStories.length} (${target.title}): ${statusText}`
+          );
+        },
+      });
+
+      if (res.mode === 'cancelled') break;
+      if (res.success) {
+        completedCount++;
+        if (res.mode === 'fallback_audio') fallbackCount++;
+      }
+
+      // Brief pause between sequential exports so mobile browsers release Canvas/MediaRecorder buffers
+      await new Promise((r) => window.setTimeout(r, 450));
+    }
+
+    setIsBatchExporting(false);
+    batchAbortRef.current = null;
+    setBatchPercent(100);
+    setBatchProgressText(
+      controller.signal.aborted
+        ? `Na-cancel ang batch export (${completedCount} ang na-download).`
+        : fallbackCount > 0
+        ? `Tapos na! ${completedCount} stories na-download (${fallbackCount} gamit ang audio/metadata fallback).`
+        : `Tapos na ang YouTube video export para sa ${completedCount} stories!`
+    );
+  };
+
+  const handleCancelBatch = () => {
+    batchAbortRef.current?.abort();
+  };
 
   const isPendingReq = (s: CreditRequest['status']) => s === 'pending' || s === 'Waiting Approval';
   const isApprovedReq = (s: CreditRequest['status']) => s === 'approved' || s === 'Approved';
@@ -121,7 +209,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/20 border border-amber-500/40 rounded-full text-amber-300 text-xs font-bold">
-              <ShieldAlert className="w-3.5 h-3.5" /> Owner & Admin Command Center (derfflim)
+              <ShieldAlert className="w-3.5 h-3.5" /> Owner & Admin Command Center
             </div>
             <h1 className="text-2xl md:text-3xl font-black text-zinc-100">Lahat ng Admin Works</h1>
             <p className="text-xs md:text-sm text-zinc-400">
@@ -474,51 +562,169 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       </div>
       )}
 
-      {/* Admin Power: View & Delete All Creator Posts */}
+      {/* Admin Power: View, Export YouTube Video & Delete All Creator Posts */}
       {(adminSection === 'all' || adminSection === 'posts') && (
-      <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-3xl space-y-4 shadow-xl">
+      <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-3xl space-y-5 shadow-xl">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-            <Radio className="w-5 h-5 text-rose-500" /> Lahat ng Creator Posts & Audio/Video Stories ({stories.length})
+            <Radio className="w-5 h-5 text-rose-500" /> Lahat ng Creator Posts & Audio Stories ({stories.length})
           </h3>
           <span className="text-xs text-rose-400 font-mono">Owner Free Access</span>
         </div>
 
-        <div className="space-y-3">
-          {stories.map((story) => (
-            <div key={story.id} className="p-4 bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-between gap-4">
+        {/* Admin-Only Batch YouTube Video Exporter */}
+        {isAdmin && (
+          <div className="p-4 sm:p-5 bg-zinc-950/90 border border-amber-500/35 rounded-2xl space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-bold text-zinc-100">{story.title}</div>
-                <div className="text-xs text-zinc-400">
-                  Creator: {story.creatorName} • Category: {story.category} • Price: {story.creditPrice} Cr
-                </div>
+                <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                  <Film className="w-4 h-4 text-amber-400" /> Download as Video (YouTube-Ready · Admin Only)
+                </h4>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  I-render ang bawat kwento gamit ang Canvas + live waveform sa iyong device para diretsong ma-upload sa YouTube.
+                </p>
               </div>
-              {confirmDeleteStoryId === story.id ? (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() => {
-                      onDeleteStory(story.id);
-                      setConfirmDeleteStoryId(null);
-                    }}
-                    className="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-colors"
-                  >
-                    Oo, Tanggalin
-                  </button>
-                  <button
-                    onClick={() => setConfirmDeleteStoryId(null)}
-                    className="px-2.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-medium transition-colors"
-                  >
-                    Hindi
-                  </button>
-                </div>
+              {isBatchExporting ? (
+                <button
+                  type="button"
+                  onClick={handleCancelBatch}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" /> Cancel Batch
+                </button>
               ) : (
                 <button
-                  onClick={() => setConfirmDeleteStoryId(story.id)}
-                  className="px-3 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition-all shrink-0"
+                  type="button"
+                  onClick={handleBatchDownloadAll}
+                  disabled={batchEligibleStories.length === 0 || exportingStoryId !== null}
+                  className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg shrink-0"
                 >
-                  <Trash2 className="w-4 h-4" /> Tanggalin Post
+                  <Download className="w-4 h-4" /> Download All Videos ({batchEligibleStories.length})
                 </button>
               )}
+            </div>
+
+            {/* Batch Filters */}
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <label className="flex items-center gap-1.5 text-zinc-300">
+                <span>Category:</span>
+                <select
+                  value={batchCategory}
+                  onChange={(e) => setBatchCategory(e.target.value as 'All' | AudioStory['category'])}
+                  disabled={isBatchExporting}
+                  className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-zinc-100 text-xs"
+                >
+                  <option value="All">All Categories</option>
+                  <option value="Horror">Horror</option>
+                  <option value="Confessions">Confessions</option>
+                  <option value="Romance">Romance</option>
+                  <option value="Podcasts">Podcasts</option>
+                  <option value="Mature">Mature</option>
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5 text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={excludeMatureForBatch}
+                  onChange={(e) => setExcludeMatureForBatch(e.target.checked)}
+                  disabled={isBatchExporting}
+                  className="accent-rose-500 rounded"
+                />
+                <span>Exclude 18+ Mature Vault</span>
+              </label>
+
+              <label className="flex items-center gap-1.5 text-zinc-300">
+                <span>Length:</span>
+                <select
+                  value={exportLengthMode}
+                  onChange={(e) => setExportLengthMode(e.target.value as 'full' | '60s')}
+                  disabled={isBatchExporting}
+                  className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-zinc-100 text-xs"
+                >
+                  <option value="full">Full Episode</option>
+                  <option value="60s">60s YouTube Preview</option>
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5 text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={batchIncludeAmbience}
+                  onChange={(e) => setBatchIncludeAmbience(e.target.checked)}
+                  disabled={isBatchExporting}
+                  className="accent-amber-500 rounded"
+                />
+                <span>Include Auto-Ambience Soundbed</span>
+              </label>
+            </div>
+
+            {batchProgressText && (
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] text-amber-300 font-medium">
+                  <span className="truncate">{batchProgressText}</span>
+                  <span className="font-mono tabular-nums shrink-0">{batchPercent}%</span>
+                </div>
+                <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-500 to-rose-500 transition-[width] duration-200"
+                    style={{ width: `${batchPercent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {stories.map((story) => (
+            <div key={story.id} className="p-4 bg-zinc-950 border border-zinc-800 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-zinc-100 truncate">{story.title}</div>
+                <div className="text-xs text-zinc-400">
+                  Creator: {getPublicCreatorName(story.creatorName, story.creatorId)} • Category: {story.category} • Duration: {story.duration} • Price: {story.creditPrice} Cr
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {isAdmin && onDownloadVideo && (
+                  <button
+                    type="button"
+                    onClick={() => onDownloadVideo(story)}
+                    disabled={isBatchExporting || exportingStoryId !== null}
+                    className="px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-50 border border-amber-500/40 text-amber-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                  >
+                    <Film className="w-3.5 h-3.5" />
+                    <span>{exportingStoryId === story.id ? 'Exporting...' : 'Download Video'}</span>
+                  </button>
+                )}
+
+                {confirmDeleteStoryId === story.id ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => {
+                        onDeleteStory(story.id);
+                        setConfirmDeleteStoryId(null);
+                      }}
+                      className="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-colors"
+                    >
+                      Oo, Tanggalin
+                    </button>
+                    <button
+                      onClick={() => setConfirmDeleteStoryId(null)}
+                      className="px-2.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-medium transition-colors"
+                    >
+                      Hindi
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmDeleteStoryId(story.id)}
+                    className="px-3 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition-all shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" /> Tanggalin
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -542,10 +748,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <img src={u.avatar} alt={u.name} className="w-10 h-10 rounded-full object-cover border border-amber-500/30" />
                 <div>
                   <div className="text-sm font-bold text-zinc-100 flex items-center gap-2">
-                    {u.name}{' '}
+                    {u.isAdmin ? 'KwentongGabi Admin' : u.name}{' '}
                     {u.isAdmin && (
                       <span className="px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full text-[9px] font-bold">
-                        Owner (derfflim)
+                        Owner
                       </span>
                     )}
                     {!u.isAdmin && u.isCreator && (
@@ -555,7 +761,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     )}
                   </div>
                   <div className="text-xs text-zinc-400 flex items-center gap-1">
-                    <Mail className="w-3 h-3 text-zinc-500" /> {u.isAdmin ? 'derflimseneiv@gmail.com' : u.id} • Credits: {u.credits} • Earnings: ₱{u.earnings ?? 0}
+                    <Mail className="w-3 h-3 text-zinc-500" /> {u.isAdmin ? 'Protected Admin ID' : u.id} • Credits: {u.credits} • Earnings: ₱{u.earnings ?? 0}
                   </div>
                 </div>
               </div>

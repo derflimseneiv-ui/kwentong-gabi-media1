@@ -18,9 +18,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   if (!isOpen) return null;
 
-  const shareTitle = story
-    ? `Pakinggan ang kwentong "${story.title}" sa KwentongGabi!`
-    : 'KwentongGabi - Pinoy Late-Night Audio Stories & Voice Confessions';
+  const isRestricted =
+    Boolean(story?.isMature) ||
+    story?.category === 'Mature' ||
+    (Boolean(story && story.creditPrice > 0 && !story.isEpisodeOne));
+
+  const shareTitle = !story
+    ? 'KwentongGabi - Pinoy Late-Night Audio Stories & Voice Confessions'
+    : story.isMature || story.category === 'Mature'
+    ? 'Pakinggan ang eksklusibong pang-gabi na kwento sa KwentongGabi!'
+    : `Pakinggan ang kwentong "${story.title}" sa KwentongGabi!`;
   const shareUrl = buildStoryShareUrl(story?.id);
   const isPreviewHost = shareUrl.includes('run.app');
 
@@ -33,7 +40,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const handleNativeShare = () => {
     if (navigator.share) {
       navigator.share({
-        title: 'KwentongGabi Audio',
+        title: 'KwentongGabi Midnight Radio',
         text: shareTitle,
         url: shareUrl,
       }).catch(() => {});
@@ -58,7 +65,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           </div>
           <div>
             <h3 className="text-lg font-bold text-zinc-100">I-share sa Social Media</h3>
-            <p className="text-xs text-zinc-400">Ibahagi ang kwentong ito sa iyong mga kaibigan</p>
+            <p className="text-xs text-zinc-400">
+              {isRestricted
+                ? 'Safe preview link na naka-protect ang restricted details'
+                : 'Ibahagi ang kwentong ito sa Facebook Page o kaibigan'}
+            </p>
           </div>
         </div>
 
@@ -89,9 +100,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="py-3 px-4 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all"
+            className="col-span-2 py-3 px-4 bg-blue-600/25 hover:bg-blue-600/35 border border-blue-500/50 text-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all"
           >
-            Facebook
+            <ExternalLink className="w-4 h-4" />
+            <span>Share to Facebook Page</span>
           </a>
           <a
             href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareTitle)}&url=${encodeURIComponent(shareUrl)}`}

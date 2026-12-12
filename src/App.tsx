@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { PenSquare, MessageCircle } from 'lucide-react';
 import {
   UserProfile,
   AudioStory,
@@ -9,7 +8,20 @@ import {
   StoryComment,
   UserAlgorithmProfile,
 } from './types';
-import { INITIAL_USER, OWNER_PROFILE, INITIAL_STORIES, MOCK_AD_BANNERS } from './data/mockData';
+import { INITIAL_USER, OWNER_PROFILE, INITIAL_STORIES } from './data/mockData';
+import {
+  getPublicCreatorName,
+  parseDurationToSeconds,
+  PUBLIC_ADMIN_DISPLAY_NAME,
+} from './utils/privacy';
+import {
+  clearStoryProgress,
+  loadStoryProgressMap,
+  saveStoryProgress,
+  StoryPlaybackProgress,
+} from './utils/playbackProgress';
+import { exportStoryAsVideo } from './utils/videoExporter';
+import { loadAmbiencePrefs, saveAmbiencePrefs } from './utils/ambientAudioEngine';
 import { Navigation } from './components/Navigation';
 import { FeedView } from './components/FeedView';
 import { MatureVaultView } from './components/MatureVaultView';
@@ -17,7 +29,7 @@ import { WalletView } from './components/WalletView';
 import { CreatorStudioView } from './components/CreatorStudioView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { ProfileDashboardView } from './components/ProfileDashboardView';
-import { AudioPlayer } from './components/AudioPlayer';
+import { AudioPlayer, SLEEP_TIMER_OPTIONS, SleepTimerMode } from './components/AudioPlayer';
 import { TipModal } from './components/TipModal';
 import { PayoutModal } from './components/PayoutModal';
 import { NotificationsModal } from './components/NotificationsModal';
@@ -32,6 +44,7 @@ import { AdminChatModal } from './components/AdminChatModal';
 import { DirectMessengerView } from './components/DirectMessengerView';
 import { PromoDemoModal } from './components/PromoDemoModal';
 import { TimedAudioAdToast } from './components/TimedAudioAdToast';
+import { MidRollAdBreakCard } from './components/MidRollAdBreakCard';
 import {
   fetchSupabaseStories,
   insertSupabaseStory,
@@ -50,7 +63,12 @@ import {
   approveSupabasePayoutRequest,
   rejectSupabasePayoutRequest,
 } from './services/supabase';
-import { safeGetItem, safeSetItem, safeRemoveItem } from './utils/storage';
+import {
+  extractDeepLinkStoryId,
+  safeGetItem,
+  safeSetItem,
+  safeRemoveItem,
+} from './utils/storage';
 import {
   isValidWholePhp,
   isValidGcashRef,
@@ -464,21 +482,76 @@ export default function App() {
   }, [commentsByStory]);
 
   const [currentTab, setCurrentTab] = useState<string>('feed');
+  const [searchFocusSignal, setSearchFocusSignal] = useState<number>(0);
+  const handleFocusSearch = useCallback(() => {
+    setCurrentTab('feed');
+    setSearchFocusSignal((prev) => prev + 1);
+  }, []);
+  const [deepLinkStoryId] = useState<string | null>(() => extractDeepLinkStoryId());
+  const [highlightedStoryId, setHighlightedStoryId] = useState<string | null>(() =>
+    extractDeepLinkStoryId()
+  );
+  const deepLinkHandledRef = useRef<boolean>(false);
 
   useEffect(() => {
     syncWithSupabase();
   }, [currentTab, syncWithSupabase]);
-  const [currentStory, setCurrentStory] = useState<AudioStory | null>(() => {
-    if (typeof window !== 'undefined') {
-      const storyParam = new URLSearchParams(window.location.search).get('story');
-      if (storyParam) {
-        const match = stories.find((s) => s.id === storyParam);
-        if (match) return match;
-      }
-    }
-    return null;
-  });
+  const [currentStory, setCurrentStory] = useState<AudioStory | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playbackTime, setPlaybackTime] = useState<number>(0);
+  const [playbackDuration, setPlaybackDuration] = useState<number>(0);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [resumeTime, setResumeTime] = useState<number>(0);
+  const [seekRequest, setSeekRequest] = useState<{ time: number; seq: number } | null>(null);
+  const [sleepMode, setSleepMode] = useState<SleepTimerMode>('off');
+  const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
+  const [ambienceEnabled, setAmbienceEnabled] = useState<boolean>(() => loadAmbiencePrefs().enabled);
+  const [ambienceVolume, setAmbienceVolume] = useState<number>(() => loadAmbiencePrefs().volume);
+  const [storyProgressMap, setStoryProgressMap] = useState<Record<string, StoryPlaybackProgress>>(
+    () => loadStoryProgressMap()
+  );
+  const lastProgressSaveRef = useRef<number>(0);
+
+  // Focus & scroll cleanly to deep-linked story (/share/:storyId or ?story=:storyId)
+  // Respects existing 18+ age gate and credit unlock rules.
+  useEffect(() => {
+    if (!deepLinkStoryId || deepLinkHandledRef.current) return;
+    const match = stories.find((s) => s.id === deepLinkStoryId);
+    if (!match) return;
+
+    deepLinkHandledRef.current = true;
+    const isMatureTarget = Boolean(match.isMature) || match.category === 'Mature';
+    setHighlightedStoryId(match.id);
+    setCurrentTab(isMatureTarget ? 'mature' : 'feed');
+
+    const scrollTimer = window.setTimeout(() => {
+      const cardEl = document.querySelector(`[data-story-id="${match.id}"]`);
+      if (cardEl) {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 180);
+
+    const clearHighlightTimer = window.setTimeout(() => {
+      setHighlightedStoryId((prev) => (prev === match.id ? null : prev));
+    }, 12000);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearHighlightTimer);
+    };
+  }, [deepLinkStoryId, stories]);
+
+  // Mid-roll policy-safe ad break state (>5 min free stories, once per story, 60s global cooldown)
+  const [isMidRollAdOpen, setIsMidRollAdOpen] = useState<boolean>(false);
+  const midRollShownIdsRef = useRef<Set<string>>(new Set());
+  const lastMidRollAtRef = useRef<number>(0);
+
+  // Admin-only video exporter state
+  const [exportingStoryId, setExportingStoryId] = useState<string | null>(null);
+  const [exportStatusText, setExportStatusText] = useState<string | null>(null);
+  const [exportPercent, setExportPercent] = useState<number>(0);
+  const exportAbortRef = useRef<AbortController | null>(null);
+
   const [adTriggerSignal, setAdTriggerSignal] = useState<number>(0);
 
   const [isNoCreditsModalOpen, setIsNoCreditsModalOpen] = useState(false);
@@ -533,6 +606,15 @@ export default function App() {
   };
 
   const handlePlayStory = (story: AudioStory) => {
+    const saved = storyProgressMap[story.id];
+    const nextResume =
+      saved && saved.currentTime > 5 && (saved.duration <= 0 || saved.currentTime < saved.duration - 5)
+        ? saved.currentTime
+        : 0;
+    setIsMidRollAdOpen(false);
+    setResumeTime(nextResume);
+    setPlaybackTime(nextResume);
+    setPlaybackDuration(0);
     setCurrentStory(story);
     setIsPlaying(true);
     setStories((prev) =>
@@ -542,9 +624,77 @@ export default function App() {
     recordAffinityBoost(story, 1, true);
   };
 
+  const handleSeekAudio = useCallback((time: number) => {
+    setPlaybackTime(time);
+    setSeekRequest((prev) => ({ time, seq: (prev?.seq || 0) + 1 }));
+  }, []);
+
   const handleStopPlaying = useCallback(() => {
     setIsPlaying(false);
   }, []);
+
+  const handleSelectSleepMode = useCallback((mode: SleepTimerMode) => {
+    setSleepMode(mode);
+    const opt = SLEEP_TIMER_OPTIONS.find((item) => item.id === mode);
+    setSleepRemainingSec(opt?.seconds ?? null);
+  }, []);
+
+  const handleToggleAmbience = useCallback(() => {
+    setAmbienceEnabled((prev) => {
+      const next = !prev;
+      saveAmbiencePrefs(next, ambienceVolume);
+      return next;
+    });
+  }, [ambienceVolume]);
+
+  const handleChangeAmbienceVolume = useCallback(
+    (vol: number) => {
+      const clamped = Math.min(0.45, Math.max(0.05, vol));
+      setAmbienceVolume(clamped);
+      saveAmbiencePrefs(ambienceEnabled, clamped);
+    },
+    [ambienceEnabled]
+  );
+
+  const handleAdminDownloadVideo = useCallback(
+    async (story: AudioStory) => {
+      if (!user.isAdmin) {
+        showToast('Admin lamang ang may pahintulot mag-download ng video.', 5000, 'error');
+        return;
+      }
+      if (exportingStoryId !== null) return;
+
+      const controller = new AbortController();
+      exportAbortRef.current = controller;
+      setExportingStoryId(story.id);
+      setExportPercent(0);
+      setExportStatusText(`Naghahanda ng YouTube video para sa "${story.title}"...`);
+
+      const res = await exportStoryAsVideo({
+        story,
+        adminId: user.id,
+        includeAmbience: ambienceEnabled,
+        ambienceVolume,
+        signal: controller.signal,
+        onProgress: (pct, statusText) => {
+          setExportPercent(pct);
+          setExportStatusText(statusText);
+        },
+      });
+
+      exportAbortRef.current = null;
+      setExportingStoryId(null);
+      setExportStatusText(null);
+      setExportPercent(0);
+
+      if (res.mode !== 'cancelled') {
+        showToast(res.message, 6000, res.success ? 'success' : 'error');
+      } else {
+        showToast('Kinansela ang pag-export ng video.');
+      }
+    },
+    [user.isAdmin, user.id, exportingStoryId, ambienceEnabled, ambienceVolume]
+  );
 
   const handleUnlockRequest = (story: AudioStory) => {
     const safePrice = Math.max(0, Math.floor(Number(story.creditPrice) || 0));
@@ -713,7 +863,12 @@ export default function App() {
         );
       }
       recordAffinityBoost(story, 3);
-      showToast(`Matagumpay na naipadala ang tip na ${amount} Credits kay ${story.creatorName}!`);
+      showToast(
+        `Matagumpay na naipadala ang tip na ${amount} Credits kay ${getPublicCreatorName(
+          story.creatorName,
+          story.creatorId
+        )}!`
+      );
     } else {
       setRequiredCredits(amount);
       setIsNoCreditsModalOpen(true);
@@ -1092,7 +1247,7 @@ export default function App() {
       id: `story_${Date.now()}`,
       title: (newStory.title || 'Bagong Kwento').trim(),
       creatorId: user.id,
-      creatorName: user.name,
+      creatorName: user.isAdmin ? PUBLIC_ADMIN_DISPLAY_NAME : user.name,
       creatorAvatar: user.avatar,
       category: newStory.category || 'Confessions',
       isMature: !!newStory.isMature,
@@ -1143,16 +1298,31 @@ export default function App() {
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onOpenAdminChat={() => setIsAdminChatOpen(true)}
         onOpenNotifications={() => setIsNotificationsModalOpen(true)}
+        onFocusSearch={handleFocusSearch}
       />
 
-      <main className="flex-1 pb-16">
+      <main className="flex-1 pb-24">
         {currentTab === 'feed' && (
           <FeedView
             stories={stories}
             usersList={usersList}
             user={user}
+            searchFocusSignal={searchFocusSignal}
             currentStoryId={currentStory?.id || null}
+            highlightedStoryId={highlightedStoryId}
             isPlaying={isPlaying}
+            playbackTime={playbackTime}
+            playbackDuration={playbackDuration}
+            playbackError={playbackError}
+            storyProgressMap={storyProgressMap}
+            onSeekAudio={handleSeekAudio}
+            sleepMode={sleepMode}
+            sleepRemainingSec={sleepRemainingSec}
+            onSelectSleepMode={handleSelectSleepMode}
+            ambienceEnabled={ambienceEnabled}
+            ambienceVolume={ambienceVolume}
+            onToggleAmbience={handleToggleAmbience}
+            onChangeAmbienceVolume={handleChangeAmbienceVolume}
             likedStoryIds={likedStoryIds}
             followedCreatorIds={followedCreatorIds}
             commentsCountByStory={commentsCountByStory}
@@ -1167,7 +1337,17 @@ export default function App() {
             onOpenCreatorProfile={(id, name, avatar) => setSelectedCreator({ id, name, avatar })}
             onOpenComments={(story) => setActiveCommentStory(story)}
             onOpenShare={(story) => setActiveShareStory(story)}
-            adBanners={MOCK_AD_BANNERS}
+            onDownloadVideo={user.isAdmin ? handleAdminDownloadVideo : undefined}
+            exportingStoryId={exportingStoryId}
+            onOpenPost={() => {
+              setCurrentTab('post');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenMatureVault={() => {
+              setCurrentTab('mature');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onRefresh={() => syncWithSupabase(true)}
             isSyncing={isSyncing}
           />
@@ -1186,7 +1366,20 @@ export default function App() {
             stories={stories}
             user={user}
             currentStoryId={currentStory?.id || null}
+            highlightedStoryId={highlightedStoryId}
             isPlaying={isPlaying}
+            playbackTime={playbackTime}
+            playbackDuration={playbackDuration}
+            playbackError={playbackError}
+            storyProgressMap={storyProgressMap}
+            onSeekAudio={handleSeekAudio}
+            sleepMode={sleepMode}
+            sleepRemainingSec={sleepRemainingSec}
+            onSelectSleepMode={handleSelectSleepMode}
+            ambienceEnabled={ambienceEnabled}
+            ambienceVolume={ambienceVolume}
+            onToggleAmbience={handleToggleAmbience}
+            onChangeAmbienceVolume={handleChangeAmbienceVolume}
             likedStoryIds={likedStoryIds}
             followedCreatorIds={followedCreatorIds}
             commentsCountByStory={commentsCountByStory}
@@ -1201,6 +1394,8 @@ export default function App() {
             onOpenCreatorProfile={(id, name, avatar) => setSelectedCreator({ id, name, avatar })}
             onOpenComments={(story) => setActiveCommentStory(story)}
             onOpenShare={(story) => setActiveShareStory(story)}
+            onDownloadVideo={user.isAdmin ? handleAdminDownloadVideo : undefined}
+            exportingStoryId={exportingStoryId}
           />
         )}
 
@@ -1260,6 +1455,10 @@ export default function App() {
             onDeleteStory={handleDeleteStory}
             usersList={usersList}
             onDeleteUser={handleDeleteUser}
+            adminId={user.id}
+            isAdmin={user.isAdmin}
+            onDownloadVideo={handleAdminDownloadVideo}
+            exportingStoryId={exportingStoryId}
             onOpenAdminChat={() => setIsAdminChatOpen(true)}
             onOpenMyPosts={() => {
               setCurrentTab('profile');
@@ -1272,13 +1471,106 @@ export default function App() {
 
       <FooterView onOpenPromoDemo={() => setIsPromoModalOpen(true)} />
 
+      {/* Admin Single Video Export Progress Pill */}
+      {user.isAdmin && exportingStoryId && exportStatusText && (
+        <div className="fixed top-24 right-4 z-50 w-72 p-3.5 bg-zinc-950/95 backdrop-blur-xl border border-amber-500/40 rounded-2xl shadow-2xl space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-300">
+            <span className="truncate">{exportStatusText}</span>
+            <span className="font-mono tabular-nums shrink-0">{exportPercent}%</span>
+          </div>
+          <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-amber-500 to-rose-500 transition-[width] duration-150"
+              style={{ width: `${exportPercent}%` }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => exportAbortRef.current?.abort()}
+            className="w-full py-1.5 bg-zinc-900 hover:bg-rose-600/20 border border-zinc-700 text-zinc-300 hover:text-rose-200 rounded-lg text-[11px] font-semibold transition-colors"
+          >
+            Cancel Video Export
+          </button>
+        </div>
+      )}
+
+      {/* Policy-Safe Mid-Story Ad Break Card (Free stories > 5 mins, once per story, 60s global cooldown) */}
+      <MidRollAdBreakCard
+        story={currentStory}
+        isVisible={isMidRollAdOpen && !user.isAdmin && currentTab !== 'admin' && currentTab !== 'post'}
+        onContinueListening={() => {
+          setIsMidRollAdOpen(false);
+          setIsPlaying(true);
+        }}
+      />
+
       <AudioPlayer
         currentStory={currentStory}
         isPlaying={isPlaying}
         setIsPlaying={setIsPlaying}
-        onEnded={() => {
+        resumeTime={resumeTime}
+        seekRequest={seekRequest}
+        sleepMode={sleepMode}
+        sleepRemainingSec={sleepRemainingSec}
+        setSleepMode={setSleepMode}
+        setSleepRemainingSec={setSleepRemainingSec}
+        ambienceEnabled={ambienceEnabled}
+        ambienceVolume={ambienceVolume}
+        onPlaybackError={setPlaybackError}
+        onTimeProgress={(ct, dur) => {
+          setPlaybackTime(ct);
+          if (dur > 0) setPlaybackDuration(dur);
+
+          if (!currentStory) return;
+          const now = Date.now();
+          if (now - lastProgressSaveRef.current >= 1500) {
+            lastProgressSaveRef.current = now;
+            setStoryProgressMap(saveStoryProgress(currentStory.id, ct, dur));
+          }
+
+          // Policy-Safe Long-Story Mid-Roll Ad Break Check:
+          // - Free public story > 5 min (300s)
+          // - Non-admin user & non-admin tab
+          // - Max 1 break per story near midpoint (>= 48%)
+          // - 60-second global cooldown across stories
+          const effectiveDur = dur > 0 ? dur : parseDurationToSeconds(currentStory.duration);
+          const isFreePublic =
+            !currentStory.isMature &&
+            currentStory.category !== 'Mature' &&
+            (currentStory.creditPrice === 0 || Boolean(currentStory.isEpisodeOne));
+
+          if (
+            isPlaying &&
+            !user.isAdmin &&
+            currentTab !== 'admin' &&
+            currentTab !== 'post' &&
+            isFreePublic &&
+            effectiveDur > 300 &&
+            ct >= effectiveDur * 0.48 &&
+            ct <= effectiveDur * 0.68 &&
+            !midRollShownIdsRef.current.has(currentStory.id) &&
+            now - lastMidRollAtRef.current >= 60_000
+          ) {
+            midRollShownIdsRef.current.add(currentStory.id);
+            lastMidRollAtRef.current = now;
+            setIsPlaying(false);
+            setIsMidRollAdOpen(true);
+          }
+        }}
+        onSleepTimerTriggered={() => {
+          showToast('Sleep timer: Dahan-dahang pinatay ang audio.');
+        }}
+        onEnded={(endedBySleepTimer) => {
           setAdTriggerSignal((prev) => prev + 1);
           if (!currentStory) return;
+          setStoryProgressMap(clearStoryProgress(currentStory.id));
+          setPlaybackTime(0);
+
+          if (endedBySleepTimer) {
+            setIsPlaying(false);
+            return;
+          }
+
           const sameTierList = stories.filter((s) => s.isMature === currentStory.isMature);
           const currentIndex = sameTierList.findIndex((s) => s.id === currentStory.id);
           const nextUnlocked = sameTierList
@@ -1299,69 +1591,15 @@ export default function App() {
             showToast('Tapos na ang listahan ng mga libreng/unlocked na kwento.');
           }
         }}
-        onBack={() => {
-          setIsPlaying(false);
-          setCurrentStory(null);
-          setCurrentTab('feed');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onClose={() => {
-          setIsPlaying(false);
-          setCurrentStory(null);
-        }}
       />
 
       <TimedAudioAdToast
         isPlaying={isPlaying}
         hasActiveAudio={Boolean(currentStory)}
         currentTab={currentTab}
+        isAdmin={user.isAdmin}
         triggerSignal={adTriggerSignal}
       />
-
-      {/* Single Bottom Center Red Editor Button */}
-      <button
-        onClick={() => {
-          setCurrentTab('post');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-6 py-3.5 bg-red-600 hover:bg-red-500 text-white rounded-full font-bold text-sm shadow-2xl shadow-red-950/80 flex items-center gap-2 transition-all hover:scale-105 active:scale-95 ${
-          currentTab === 'post' ? 'ring-4 ring-red-400/50' : ''
-        }`}
-        title="Buksan ang Editor"
-      >
-        <PenSquare className="w-5 h-5" />
-        <span>Editor</span>
-      </button>
-
-      {/* Fixed Bottom-Left Chat Inquiries & Profile Avatar Buttons */}
-      <div className="fixed bottom-5 left-5 z-40 flex flex-col gap-2 items-start">
-        <button
-          onClick={() => setIsAdminChatOpen(true)}
-          className="p-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 rounded-2xl shadow-xl shadow-amber-950/50 flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 text-xs font-semibold"
-          title="Direct Chat sa Admin (Inquiries)"
-        >
-          <MessageCircle className="w-4 h-4 text-amber-400" />
-          <span className="hidden sm:inline">Inquiries</span>
-        </button>
-
-        <button
-          onClick={() => {
-            setCurrentTab('profile');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className="p-1.5 bg-zinc-900/90 hover:bg-zinc-800 border-2 border-rose-500/60 rounded-2xl shadow-2xl shadow-rose-950/60 flex items-center gap-2 group transition-all hover:scale-105 active:scale-95"
-          title="Pumunta sa Sariling Dashboard (Mga Original Post Ko)"
-        >
-          <img
-            src={user.avatar}
-            alt={user.name}
-            className="w-8 h-8 rounded-xl object-cover"
-          />
-          <span className="hidden sm:inline text-xs font-bold text-zinc-200 pr-2 group-hover:text-white">
-            {user.name}
-          </span>
-        </button>
-      </div>
 
       {/* Tip Modal */}
       <TipModal
@@ -1458,7 +1696,7 @@ export default function App() {
           }
           showToast(
             cleanUser.isAdmin
-              ? `Naka-log in bilang Owner/Admin (${cleanUser.name})!`
+              ? 'Naka-log in bilang Owner/Admin!'
               : `Naka-log in bilang ${cleanUser.name}!`
           );
         }}

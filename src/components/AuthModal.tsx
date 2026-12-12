@@ -353,7 +353,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               />
               <div className="min-w-0">
                 <div className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 truncate">
-                  <span>{currentUser.name}</span>
+                  <span>{currentUser.isAdmin ? 'KwentongGabi Admin' : currentUser.name}</span>
                   {currentUser.isAdmin && (
                     <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">
                       <ShieldCheck className="w-3 h-3 text-amber-400" /> Owner
@@ -465,7 +465,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="text"
                   required
                   autoComplete="username"
-                  placeholder="Hal. derfflim o juan@gmail.com"
+                  placeholder="Hal. juan_creator o juan@gmail.com"
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs sm:text-sm focus:outline-none focus:border-rose-500 transition-colors"
@@ -597,7 +597,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <Tag className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
                 <input
                   type="text"
-                  placeholder="Hal. FLIMZKIE2026"
+                  placeholder="Hal. KWENTO2026"
                   value={signUpReferral}
                   onChange={(e) => setSignUpReferral(e.target.value.toUpperCase())}
                   className="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs sm:text-sm focus:outline-none focus:border-rose-500 transition-colors font-mono uppercase"

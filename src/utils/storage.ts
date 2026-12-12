@@ -27,18 +27,32 @@ export function safeRemoveItem(key: string): void {
 }
 
 export function getPublicShareBaseUrl(): string {
-  if (typeof window === 'undefined') return '';
-  const origin = window.location.origin.replace('ais-dev-', 'ais-pre-');
-  const path = window.location.pathname === '/' ? '' : window.location.pathname;
-  return `${origin}${path}`;
+  if (typeof window === 'undefined') return 'https://kwentong-gabi-media1.onrender.com';
+  return window.location.origin.replace('ais-dev-', 'ais-pre-');
 }
 
 export function buildStoryShareUrl(storyId?: string): string {
   const base = getPublicShareBaseUrl();
-  return storyId ? `${base}?story=${encodeURIComponent(storyId)}` : base;
+  return storyId ? `${base}/share/${encodeURIComponent(storyId)}` : base;
 }
 
 export function buildReferralUrl(referralCode: string): string {
   const base = getPublicShareBaseUrl();
-  return `${base}?ref=${encodeURIComponent(referralCode)}`;
+  return `${base}/?ref=${encodeURIComponent(referralCode)}`;
+}
+
+export function extractDeepLinkStoryId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const paramId = new URLSearchParams(window.location.search).get('story');
+    if (paramId && paramId.trim()) return paramId.trim();
+
+    const pathMatch = window.location.pathname.match(/^\/share\/([^/?#]+)/i);
+    if (pathMatch && pathMatch[1]) {
+      return decodeURIComponent(pathMatch[1]).trim() || null;
+    }
+  } catch {
+    // Ignore malformed URLs
+  }
+  return null;
 }

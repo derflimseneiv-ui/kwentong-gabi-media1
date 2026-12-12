@@ -5,6 +5,7 @@ interface TimedAudioAdToastProps {
   isPlaying: boolean;
   hasActiveAudio: boolean;
   currentTab: string;
+  isAdmin?: boolean;
   triggerSignal?: number;
 }
 
@@ -32,6 +33,7 @@ export const TimedAudioAdToast: React.FC<TimedAudioAdToastProps> = ({
   isPlaying,
   hasActiveAudio,
   currentTab,
+  isAdmin = false,
   triggerSignal = 0,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
@@ -41,7 +43,7 @@ export const TimedAudioAdToast: React.FC<TimedAudioAdToastProps> = ({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const hideTimeoutRef = useRef<number | null>(null);
 
-  const isSuppressedTab = currentTab === 'post' || currentTab === 'admin';
+  const isSuppressedTab = isAdmin || currentTab === 'post' || currentTab === 'admin';
 
   const showToastAd = () => {
     if (isSuppressedTab) return;
@@ -163,9 +165,7 @@ export const TimedAudioAdToast: React.FC<TimedAudioAdToastProps> = ({
   return (
     <aside
       aria-label="Timed Audio Sponsor Card"
-      className={`fixed z-30 inset-x-3 sm:inset-x-auto sm:left-5 sm:w-[340px] transition-all duration-300 animate-fade-in ${
-        hasActiveAudio ? 'bottom-[16.5rem] sm:bottom-20' : 'bottom-20'
-      }`}
+      className="fixed z-30 bottom-20 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-20 sm:w-[360px] transition-all duration-300 animate-fade-in"
     >
       <div className="bg-zinc-950/95 backdrop-blur-xl border border-amber-500/40 rounded-2xl shadow-2xl shadow-black/90 p-3 space-y-2.5 overflow-hidden">
         <div className="flex items-center justify-between gap-2">

@@ -415,7 +415,7 @@ export const CreatorStudioView: React.FC<CreatorStudioViewProps> = ({
       coverImageUrl: safeCover,
       duration: formatDuration(finalDurationSec),
       creatorId: user.id,
-      creatorName: user.name,
+      creatorName: user.isAdmin ? 'KwentongGabi' : user.name,
       creatorAvatar: user.avatar,
       playsCount: 0,
       likesCount: 0,

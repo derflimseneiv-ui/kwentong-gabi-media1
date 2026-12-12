@@ -18,6 +18,7 @@ const MAX_AUDIO_SIZE_BYTES = 26214400; // 25 MB (25 * 1024 * 1024)
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 const DEFAULT_SUPABASE_URL = 'https://nvxxxyprrjvbwyfhehfw.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_UMb_OX4jgmBuPzfUirO3cg_bmIONAl0';
 
 const MIME_TO_EXT: Record<string, string> = {
   'audio/webm': 'webm',
@@ -179,10 +180,226 @@ function getSupabaseAdminClient(): { client: SupabaseClient | null; error?: stri
   }
 }
 
+function getSupabasePublicReadClient(): SupabaseClient | null {
+  const { client: adminClient } = getSupabaseAdminClient();
+  if (adminClient) return adminClient;
+
+  const supabaseUrl = (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    DEFAULT_SUPABASE_URL
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const readKey = (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    DEFAULT_SUPABASE_ANON_KEY
+  ).trim();
+
+  if (!supabaseUrl || !readKey) return null;
+  try {
+    return createClient(supabaseUrl, readKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+  } catch {
+    return null;
+  }
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function isServerAdminIdentity(value?: string | null): boolean {
+  if (!value) return false;
+  const lower = value.trim().toLowerCase();
+  if (!lower) return false;
+  if (lower === DEFAULT_OWNER_PROFILE_ID) return true;
+  if (OWNER_ALIASES.has(lower)) return true;
+  return lower.includes('derfflim') || lower.includes('derflim') || lower.includes('flimzkie');
+}
+
+function resolveRequestOrigin(req: Request): string {
+  const configured = (process.env.APP_URL || process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = req.get('host') || 'kwentong-gabi-media1.onrender.com';
+  return `${protoHeader || 'https'}://${host}`;
+}
+
+interface DynamicOgMeta {
+  title: string;
+  description: string;
+  url: string;
+  image: string;
+  type: string;
+}
+
+async function resolveDynamicOgMeta(req: Request, storyId: string): Promise<DynamicOgMeta> {
+  const origin = resolveRequestOrigin(req);
+  const safeFallbackImage = `${origin}/og-default.jpg`;
+  const canonicalPath = req.path.startsWith('/share/')
+    ? `/share/${encodeURIComponent(storyId)}`
+    : `/?story=${encodeURIComponent(storyId)}`;
+  const ogUrl = `${origin}${canonicalPath}`;
+
+  const defaultMeta: DynamicOgMeta = {
+    title: 'KwentongGabi - Pinoy Late-Night Audio Stories & Voice Confessions',
+    description:
+      'Immerse in haunting midnight horror, heartfelt confessions, and late-night romance audio stories from Filipino creators.',
+    url: ogUrl,
+    image: safeFallbackImage,
+    type: 'website',
+  };
+
+  const cleanId = storyId.trim();
+  if (!cleanId) return defaultMeta;
+
+  const client = getSupabasePublicReadClient();
+  if (!client) return defaultMeta;
+
+  try {
+    let row: any = null;
+    const primaryRes = await client
+      .from('stories')
+      .select(
+        'id, title, category, is_mature, credit_price, is_episode_one, cover_image_url, script, creator_id, creator_name'
+      )
+      .eq('id', cleanId)
+      .maybeSingle();
+
+    if (primaryRes.data) {
+      row = primaryRes.data;
+    } else {
+      const secondaryRes = await client
+        .from('audio_stories')
+        .select('*')
+        .eq('id', cleanId)
+        .maybeSingle();
+      if (secondaryRes.data) {
+        row = secondaryRes.data;
+      }
+    }
+
+    if (!row) return defaultMeta;
+
+    const isMatureOrHidden =
+      Boolean(row.is_mature) ||
+      String(row.category || '').trim().toLowerCase() === 'mature' ||
+      Boolean(row.is_hidden);
+    const isPaidLocked = Number(row.credit_price || 0) > 0 && !Boolean(row.is_episode_one);
+    const safeCreator =
+      isServerAdminIdentity(row.creator_id) || isServerAdminIdentity(row.creator_name)
+        ? 'KwentongGabi Official'
+        : String(row.creator_name || 'KwentongGabi Creator').trim() || 'KwentongGabi Creator';
+
+    if (isMatureOrHidden) {
+      return {
+        title: 'KwentongGabi — 18+ Mature Vault Audio Story',
+        description:
+          'Mag-verify ng edad at makinig sa eksklusibong pang-gabi voice confessions sa KwentongGabi Midnight Radio.',
+        url: ogUrl,
+        image: safeFallbackImage,
+        type: 'website',
+      };
+    }
+
+    const rawTitle = String(row.title || '').trim();
+    const safeTitle = rawTitle
+      ? `${rawTitle} — KwentongGabi`
+      : 'KwentongGabi — Midnight Radio Audio Story';
+
+    if (isPaidLocked) {
+      return {
+        title: safeTitle,
+        description: `Eksklusibong audio story mula kay ${safeCreator} sa KwentongGabi Midnight Radio. I-unlock at pakinggan ngayon!`,
+        url: ogUrl,
+        image: safeFallbackImage,
+        type: 'website',
+      };
+    }
+
+    const rawExcerpt = String(row.script || '')
+      .replace(/\[\d{1,2}:\d{2}(?::\d{2})?\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const safeDesc = rawExcerpt
+      ? rawExcerpt.length > 155
+        ? `${rawExcerpt.slice(0, 152)}...`
+        : rawExcerpt
+      : `Pakinggan nang libre ang "${rawTitle || 'kwentong ito'}" mula kay ${safeCreator} sa KwentongGabi Midnight Radio.`;
+
+    const rawCover = String(row.cover_image_url || '').trim();
+    const safeImage = /^https?:\/\//i.test(rawCover) ? rawCover : safeFallbackImage;
+
+    return {
+      title: safeTitle,
+      description: safeDesc,
+      url: ogUrl,
+      image: safeImage,
+      type: 'website',
+    };
+  } catch {
+    return defaultMeta;
+  }
+}
+
+function injectDynamicOgMeta(html: string, meta: DynamicOgMeta): string {
+  const t = escapeHtmlAttr(meta.title);
+  const d = escapeHtmlAttr(meta.description);
+  const u = escapeHtmlAttr(meta.url);
+  const img = escapeHtmlAttr(meta.image);
+  const typ = escapeHtmlAttr(meta.type);
+
+  const upsertMetaTag = (source: string, attrKey: string, attrVal: string, content: string): string => {
+    const regex = new RegExp(`<meta\\s+[^>]*${attrKey}=["']${attrVal}["'][^>]*>`, 'i');
+    const replacement = `<meta ${attrKey}="${attrVal}" content="${content}" />`;
+    if (regex.test(source)) {
+      return source.replace(regex, replacement);
+    }
+    return source.replace('</head>', `    ${replacement}\n  </head>`);
+  };
+
+  let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${t}</title>`);
+  out = upsertMetaTag(out, 'name', 'description', d);
+  out = upsertMetaTag(out, 'property', 'og:type', typ);
+  out = upsertMetaTag(out, 'property', 'og:title', t);
+  out = upsertMetaTag(out, 'property', 'og:description', d);
+  out = upsertMetaTag(out, 'property', 'og:url', u);
+  out = upsertMetaTag(out, 'property', 'og:image', img);
+  out = upsertMetaTag(out, 'name', 'twitter:card', 'summary_large_image');
+  out = upsertMetaTag(out, 'name', 'twitter:title', t);
+  out = upsertMetaTag(out, 'name', 'twitter:description', d);
+  out = upsertMetaTag(out, 'name', 'twitter:image', img);
+  return out;
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
   app.use(express.json({ limit: '4mb' }));
+
+  app.get('/og-default.jpg', (_req: Request, res: Response) => {
+    const candidates = [
+      path.resolve(__dirname, 'public', 'og-default.jpg'),
+      path.resolve(__dirname, 'dist', 'og-default.jpg'),
+      path.resolve(__dirname, 'src', 'assets', 'images', 'midnight_radio_hero_1797051535224.jpg'),
+    ];
+    for (const filePath of candidates) {
+      if (fs.existsSync(filePath)) {
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.sendFile(filePath);
+        return;
+      }
+    }
+    res.status(404).end();
+  });
 
   app.get('/sw.js', (_req: Request, res: Response) => {
     const swPath = path.resolve(__dirname, 'sw.js');
@@ -1153,6 +1370,94 @@ async function startServer() {
     }
   });
 
+  // Admin-only SSRF-guarded media proxy for on-device Canvas + MediaRecorder video export
+  app.post('/api/admin/media-proxy', async (req: Request, res: Response) => {
+    try {
+      const adminId = String(req.body?.adminId || '').trim();
+      const mediaUrl = String(req.body?.url || '').trim();
+
+      if (!adminId || !mediaUrl) {
+        res.status(400).json({ success: false, error: 'Missing adminId or media url.' });
+        return;
+      }
+
+      let isVerifiedAdmin = adminId === DEFAULT_OWNER_PROFILE_ID;
+      const { client } = getSupabaseAdminClient();
+      if (client) {
+        const { data: adminProfile } = await client
+          .from('profiles')
+          .select('id, is_admin')
+          .eq('id', adminId)
+          .maybeSingle();
+        if (adminProfile?.is_admin) {
+          isVerifiedAdmin = true;
+        } else if (adminId !== DEFAULT_OWNER_PROFILE_ID) {
+          isVerifiedAdmin = false;
+        }
+      }
+
+      if (!isVerifiedAdmin) {
+        res.status(403).json({ success: false, error: 'Admin lamang ang may pahintulot.' });
+        return;
+      }
+
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(mediaUrl);
+      } catch {
+        res.status(400).json({ success: false, error: 'Invalid media URL.' });
+        return;
+      }
+
+      if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+        res.status(400).json({ success: false, error: 'Unsupported URL protocol.' });
+        return;
+      }
+
+      const host = parsedUrl.hostname.toLowerCase();
+      if (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '::1' ||
+        host === '0.0.0.0' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^10\./.test(host) ||
+        /^127\./.test(host) ||
+        /^169\.254\./.test(host) ||
+        /^192\.168\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+      ) {
+        res.status(403).json({ success: false, error: 'Disallowed target host.' });
+        return;
+      }
+
+      const upstream = await fetch(parsedUrl.toString(), { redirect: 'follow' });
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ success: false, error: `Upstream HTTP ${upstream.status}` });
+        return;
+      }
+
+      const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.startsWith('audio/') && !contentType.startsWith('image/') && !contentType.includes('octet-stream')) {
+        res.status(415).json({ success: false, error: 'Unsupported remote media content-type.' });
+        return;
+      }
+
+      const arrayBuf = await upstream.arrayBuffer();
+      if (arrayBuf.byteLength > 30 * 1024 * 1024) {
+        res.status(413).json({ success: false, error: 'Remote media file exceeds 30MB export limit.' });
+        return;
+      }
+
+      res.setHeader('Content-Type', contentType || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(Buffer.from(arrayBuf));
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Media proxy failed.' });
+    }
+  });
+
   const httpServer = http.createServer(app);
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
@@ -1216,21 +1521,59 @@ export class ErrorOverlay extends HTMLElement {}
 `);
       });
     }
+
+    // Serve dynamic OpenGraph & Twitter preview HTML for /share/:storyId & /?story=
+    app.get(['/share/:storyId', '/'], async (req: Request, res: Response, next) => {
+      const storyId = String(req.params.storyId || req.query.story || '').trim();
+      if (!storyId && req.path === '/') {
+        next();
+        return;
+      }
+      try {
+        const templatePath = path.resolve(__dirname, 'index.html');
+        let html = fs.readFileSync(templatePath, 'utf-8');
+        html = await vite.transformIndexHtml(req.originalUrl, html);
+        const meta = await resolveDynamicOgMeta(req, storyId);
+        html = injectDynamicOgMeta(html, meta);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { index: false }));
+
+    const serveProdIndexWithMeta = async (req: Request, res: Response) => {
+      const indexPath = path.join(distDir, 'index.html');
+      if (!fs.existsSync(indexPath)) {
+        res.status(404).send('Build output not found.');
+        return;
+      }
+      const storyId = String(req.params.storyId || req.query.story || '').trim();
+      if (!storyId) {
+        res.sendFile(indexPath);
+        return;
+      }
+      try {
+        const rawHtml = fs.readFileSync(indexPath, 'utf-8');
+        const meta = await resolveDynamicOgMeta(req, storyId);
+        const finalHtml = injectDynamicOgMeta(rawHtml, meta);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
+      } catch {
+        res.sendFile(indexPath);
+      }
+    };
+
+    app.get('/share/:storyId', serveProdIndexWithMeta);
     app.get('*', (req: Request, res: Response, next) => {
       if (req.path.startsWith('/api/')) {
         next();
         return;
       }
-      const indexPath = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexPath)) {
-        res.sendFile(indexPath);
-      } else {
-        res.status(404).send('Build output not found.');
-      }
+      serveProdIndexWithMeta(req, res);
     });
   }
 

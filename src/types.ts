@@ -35,6 +35,8 @@ export interface AudioStory {
   tipsTotal: number;
   createdAt: string;
   isEpisodeOne?: boolean;
+  dialect?: 'Tagalog' | 'Bisaya' | 'Bisaya/Cebuano' | 'Ilocano';
+  mood?: string;
 }
 
 export interface CreditRequest {

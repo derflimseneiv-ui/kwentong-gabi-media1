@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Trash2, X, ShieldCheck } from 'lucide-react';
 import { AudioStory, UserProfile } from '../types';
+import { getPublicCreatorName } from '../utils/privacy';
 
 interface CreatorProfileModalProps {
   isOpen: boolean;
@@ -29,10 +30,13 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
 
   if (!isOpen) return null;
 
+  const publicCreatorName = getPublicCreatorName(creatorName, creatorId);
+
   const creatorStories = stories.filter(
     (s) =>
       s.creatorId === creatorId ||
-      s.creatorName.toLowerCase() === creatorName.toLowerCase()
+      getPublicCreatorName(s.creatorName, s.creatorId).toLowerCase() ===
+        publicCreatorName.toLowerCase()
   );
 
   return (
@@ -49,25 +53,28 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
         <div className="flex items-center gap-4 mb-6 border-b border-zinc-800 pb-4">
           <img
             src={creatorAvatar}
-            alt={creatorName}
+            alt={publicCreatorName}
+            referrerPolicy="no-referrer"
             className="w-16 h-16 rounded-2xl object-cover border-2 border-rose-500 shadow-lg"
           />
           <div className="space-y-1">
             <h2 className="text-xl font-bold text-zinc-100 flex items-center gap-2">
-              {creatorName}
+              {publicCreatorName}
               <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-semibold flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3" /> Verified Creator
               </span>
             </h2>
             <p className="text-xs text-zinc-400 font-mono">
-              {creatorStories.length} Audio Stories Published • 50/50 Revenue Split
+              {creatorStories.length} Audio Stories Published
             </p>
           </div>
         </div>
 
         {/* Stories List */}
         <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-          <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">Mga Kwento ni {creatorName}</h3>
+          <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
+            Mga Kwento ni {publicCreatorName}
+          </h3>
 
           {creatorStories.length === 0 ? (
             <div className="py-12 text-center text-xs text-zinc-500">

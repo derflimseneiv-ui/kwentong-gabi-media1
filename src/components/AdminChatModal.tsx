@@ -24,7 +24,7 @@ export const AdminChatModal: React.FC<AdminChatModalProps> = ({
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'm1',
-      senderName: 'Admin (derfflim)',
+      senderName: 'KwentongGabi Admin',
       text: 'Mabuting gabi! May katanungan ka ba tungkol sa Creator Pass (₱100) o GCash top-up? Mag-mensahe lamang dito.',
       isAdmin: true,
       createdAt: '2026-03-01T20:00:00Z',
@@ -40,7 +40,7 @@ export const AdminChatModal: React.FC<AdminChatModalProps> = ({
 
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}`,
-      senderName: currentUser.name,
+      senderName: currentUser.isAdmin ? 'KwentongGabi Admin' : currentUser.name,
       text: inputMsg.trim(),
       isAdmin: currentUser.isAdmin,
       createdAt: new Date().toISOString(),
@@ -54,7 +54,7 @@ export const AdminChatModal: React.FC<AdminChatModalProps> = ({
       setTimeout(() => {
         const adminReply: ChatMessage = {
           id: `admin_reply_${Date.now()}`,
-          senderName: 'Admin (derfflim)',
+          senderName: 'KwentongGabi Admin',
           text: `Salamat sa mensahe, ${currentUser.name}! Natanggap na namin ang iyong katanungan at susuriin ito sandali.`,
           isAdmin: true,
           createdAt: new Date().toISOString(),
@@ -80,7 +80,7 @@ export const AdminChatModal: React.FC<AdminChatModalProps> = ({
           </div>
           <div>
             <h3 className="text-base font-bold text-zinc-100">Direct Chat sa Admin (Inquiries)</h3>
-            <p className="text-xs text-zinc-400">Makipag-ugnayan kay Owner derfflim para sa Creator Pass at GCash</p>
+            <p className="text-xs text-zinc-400">Makipag-ugnayan sa KwentongGabi Admin para sa Creator Pass at GCash</p>
           </div>
         </div>
 

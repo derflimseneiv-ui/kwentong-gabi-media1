@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { AudioStory, UserProfile, CreditRequest, PayoutRequest, AppNotification } from '../types';
 import { safeGetItem, safeSetItem } from '../utils/storage';
+import { getPublicCreatorName } from '../utils/privacy';
 
 const SUPABASE_URL_KEY = 'kwentong_gabi_supabase_url';
 const SUPABASE_KEY_KEY = 'kwentong_gabi_supabase_key';
@@ -778,7 +779,7 @@ export async function fetchSupabaseStories(): Promise<{ data: AudioStory[]; erro
       id: String(row.id),
       title: row.title || 'Untitled',
       creatorId: String(row.creator_id || ''),
-      creatorName: row.creator_name || 'Creator',
+      creatorName: getPublicCreatorName(row.creator_name, row.creator_id),
       creatorAvatar:
         row.creator_avatar ||
         'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',

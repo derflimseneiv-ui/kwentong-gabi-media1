@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Coins, X } from 'lucide-react';
 import { AudioStory } from '../types';
+import { getPublicCreatorName } from '../utils/privacy';
 
 interface TipModalProps {
   isOpen: boolean;
@@ -19,6 +20,8 @@ export const TipModal: React.FC<TipModalProps> = ({
 
   if (!isOpen || !story) return null;
 
+  const publicCreatorName = getPublicCreatorName(story.creatorName, story.creatorId);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-sm p-6 bg-zinc-900 border border-amber-500/30 rounded-2xl shadow-2xl">
@@ -36,7 +39,7 @@ export const TipModal: React.FC<TipModalProps> = ({
           <h3 className="text-lg font-bold text-zinc-100">Mag-abot ng Tip kay Creator</h3>
         </div>
         <p className="text-xs text-zinc-400 mb-4">
-          Suportahan si <strong className="text-zinc-200">{story.creatorName}</strong> (50/50 Creator Split).
+          Suportahan si <strong className="text-zinc-200">{publicCreatorName}</strong> (50/50 Creator Split).
         </p>
 
         <div className="grid grid-cols-3 gap-2 mb-5">
