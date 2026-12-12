@@ -44,7 +44,8 @@ import { AdminChatModal } from './components/AdminChatModal';
 import { DirectMessengerView } from './components/DirectMessengerView';
 import { PromoDemoModal } from './components/PromoDemoModal';
 import { TimedAudioAdToast } from './components/TimedAudioAdToast';
-import { MidRollAdBreakCard } from './components/MidRollAdBreakCard';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { getStoryAdMarkers, MIDROLL_GLOBAL_COOLDOWN_MS } from './utils/adMarkers';
 import {
   fetchSupabaseStories,
   insertSupabaseStory,
@@ -88,6 +89,13 @@ const FOLLOWS_STORAGE_KEY = 'kwentong_gabi_follows_v1';
 const COMMENTS_STORAGE_KEY = 'kwentong_gabi_comments_v1';
 const ALGO_PROFILE_STORAGE_KEY = 'kwentong_gabi_algo_profile_v1';
 const PENDING_SYNC_STORIES_KEY = 'kwentong_gabi_pending_stories_v1';
+const VALID_TABS = new Set(['feed', 'mature', 'messenger', 'wallet', 'post', 'profile', 'admin']);
+
+function resolveSafeTab(tab: string, isAdmin: boolean): string {
+  if (!VALID_TABS.has(tab)) return 'feed';
+  if (tab === 'admin' && !isAdmin) return 'feed';
+  return tab;
+}
 
 export default function App() {
   const [user, setUser] = useState<UserProfile>(() => {
@@ -482,11 +490,8 @@ export default function App() {
   }, [commentsByStory]);
 
   const [currentTab, setCurrentTab] = useState<string>('feed');
+  const activeTab = resolveSafeTab(currentTab, user.isAdmin);
   const [searchFocusSignal, setSearchFocusSignal] = useState<number>(0);
-  const handleFocusSearch = useCallback(() => {
-    setCurrentTab('feed');
-    setSearchFocusSignal((prev) => prev + 1);
-  }, []);
   const [deepLinkStoryId] = useState<string | null>(() => extractDeepLinkStoryId());
   const [highlightedStoryId, setHighlightedStoryId] = useState<string | null>(() =>
     extractDeepLinkStoryId()
@@ -495,7 +500,7 @@ export default function App() {
 
   useEffect(() => {
     syncWithSupabase();
-  }, [currentTab, syncWithSupabase]);
+  }, [activeTab, syncWithSupabase]);
   const [currentStory, setCurrentStory] = useState<AudioStory | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackTime, setPlaybackTime] = useState<number>(0);
@@ -541,9 +546,14 @@ export default function App() {
     };
   }, [deepLinkStoryId, stories]);
 
-  // Mid-roll policy-safe ad break state (>5 min free stories, once per story, 60s global cooldown)
-  const [isMidRollAdOpen, setIsMidRollAdOpen] = useState<boolean>(false);
-  const midRollShownIdsRef = useRef<Set<string>>(new Set());
+  // YouTube-style inline Mid-Roll Ad Break state (>= 5 min free stories, 90s global cooldown)
+  const [midRollBreak, setMidRollBreak] = useState<{
+    storyId: string;
+    markerIndex: number;
+    totalMarkers: number;
+    pausedAtSec: number;
+  } | null>(null);
+  const midRollTriggeredKeysRef = useRef<Set<string>>(new Set());
   const lastMidRollAtRef = useRef<number>(0);
 
   // Admin-only video exporter state
@@ -560,6 +570,276 @@ export default function App() {
   const [gcashModalType, setGcashModalType] = useState<'topup' | 'creator_pass'>('topup');
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
   const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false);
+
+  // Mobile Back button (popstate) & history stack synchronization
+  const isHandlingPopStateRef = useRef<boolean>(false);
+  const prevModalCountRef = useRef<number>(0);
+  const activeTabRef = useRef<string>(activeTab);
+  const currentStoryRef = useRef<AudioStory | null>(currentStory);
+  const highlightedStoryIdRef = useRef<string | null>(highlightedStoryId);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    currentStoryRef.current = currentStory;
+  }, [currentStory]);
+
+  useEffect(() => {
+    highlightedStoryIdRef.current = highlightedStoryId;
+  }, [highlightedStoryId]);
+
+  const navigateToTab = useCallback(
+    (nextTab: string) => {
+      const safeNext = resolveSafeTab(nextTab, user.isAdmin);
+      const prevTab = activeTabRef.current;
+
+      if (
+        prevTab === 'mature' &&
+        safeNext !== 'mature' &&
+        (currentStoryRef.current?.isMature || currentStoryRef.current?.category === 'Mature')
+      ) {
+        setIsPlaying(false);
+        setCurrentStory(null);
+      }
+
+      setCurrentTab(safeNext);
+
+      if (
+        typeof window !== 'undefined' &&
+        !isHandlingPopStateRef.current &&
+        safeNext !== prevTab
+      ) {
+        try {
+          window.history.pushState(
+            { kgNav: true, kind: 'tab', tab: safeNext },
+            '',
+            '/'
+          );
+        } catch {
+          // Ignore restricted history API in sandboxed WebViews
+        }
+      }
+    },
+    [user.isAdmin]
+  );
+
+  const handleFocusSearch = useCallback(() => {
+    navigateToTab('feed');
+    setSearchFocusSignal((prev) => prev + 1);
+  }, [navigateToTab]);
+
+  const recoverToFeed = useCallback(() => {
+    try {
+      exportAbortRef.current?.abort();
+    } catch {
+      // Ignore abort errors
+    }
+    setIsPlaying(false);
+    setCurrentStory(null);
+    setHighlightedStoryId(null);
+    setMidRollBreak(null);
+    setIsPromoModalOpen(false);
+    setIsNotificationsModalOpen(false);
+    setIsAdminChatOpen(false);
+    setIsGCashModalOpen(false);
+    setIsPayoutModalOpen(false);
+    setIsNoCreditsModalOpen(false);
+    setActiveTipStory(null);
+    setActiveShareStory(null);
+    setActiveCommentStory(null);
+    setSelectedCreator(null);
+    setIsAuthModalOpen(false);
+    setCurrentTab('feed');
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.replaceState({ kgNav: true, kind: 'base', tab: 'feed' }, '', '/');
+      } catch {
+        // Ignore history restrictions
+      }
+    }
+  }, []);
+
+  const closeTopModalRef = useRef<() => boolean>(() => false);
+  closeTopModalRef.current = () => {
+    if (midRollBreak) {
+      setMidRollBreak(null);
+      return true;
+    }
+    if (isPromoModalOpen) {
+      setIsPromoModalOpen(false);
+      return true;
+    }
+    if (isNotificationsModalOpen) {
+      setIsNotificationsModalOpen(false);
+      return true;
+    }
+    if (isAdminChatOpen) {
+      setIsAdminChatOpen(false);
+      return true;
+    }
+    if (isGCashModalOpen) {
+      setIsGCashModalOpen(false);
+      return true;
+    }
+    if (isPayoutModalOpen) {
+      setIsPayoutModalOpen(false);
+      return true;
+    }
+    if (isNoCreditsModalOpen) {
+      setIsNoCreditsModalOpen(false);
+      return true;
+    }
+    if (activeTipStory) {
+      setActiveTipStory(null);
+      return true;
+    }
+    if (activeShareStory) {
+      setActiveShareStory(null);
+      return true;
+    }
+    if (activeCommentStory) {
+      setActiveCommentStory(null);
+      return true;
+    }
+    if (selectedCreator) {
+      setSelectedCreator(null);
+      return true;
+    }
+    if (isAuthModalOpen) {
+      setIsAuthModalOpen(false);
+      return true;
+    }
+    return false;
+  };
+
+  const handleBackNavigation = useCallback(() => {
+    if (closeTopModalRef.current()) {
+      return;
+    }
+
+    if (activeTabRef.current !== 'feed') {
+      try {
+        exportAbortRef.current?.abort();
+      } catch {
+        // Ignore abort errors
+      }
+      setIsPlaying(false);
+      if (
+        activeTabRef.current === 'mature' ||
+        currentStoryRef.current?.isMature ||
+        currentStoryRef.current?.category === 'Mature'
+      ) {
+        setCurrentStory(null);
+      }
+      setHighlightedStoryId(null);
+      setCurrentTab('feed');
+      if (typeof window !== 'undefined') {
+        try {
+          if (window.location.pathname !== '/') {
+            window.history.replaceState({ kgNav: true, kind: 'base', tab: 'feed' }, '', '/');
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch {
+          // Ignore scroll/history errors
+        }
+      }
+      return;
+    }
+
+    // Already on feed: normalize any sub-path (/share/:id or unknown path) cleanly & keep feed active
+    if (typeof window !== 'undefined') {
+      const hasSubPath = window.location.pathname !== '/';
+      if (hasSubPath || highlightedStoryIdRef.current) {
+        setIsPlaying(false);
+        setCurrentStory(null);
+        setHighlightedStoryId(null);
+      }
+      try {
+        window.history.replaceState({ kgNav: true, kind: 'base', tab: 'feed' }, '', '/');
+      } catch {
+        // Ignore history restrictions
+      }
+    }
+    setCurrentTab('feed');
+  }, []);
+
+  const openModalCount =
+    (midRollBreak ? 1 : 0) +
+    (isPromoModalOpen ? 1 : 0) +
+    (isNotificationsModalOpen ? 1 : 0) +
+    (isAdminChatOpen ? 1 : 0) +
+    (isGCashModalOpen ? 1 : 0) +
+    (isPayoutModalOpen ? 1 : 0) +
+    (isNoCreditsModalOpen ? 1 : 0) +
+    (activeTipStory ? 1 : 0) +
+    (activeShareStory ? 1 : 0) +
+    (activeCommentStory ? 1 : 0) +
+    (selectedCreator ? 1 : 0) +
+    (isAuthModalOpen ? 1 : 0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (openModalCount > prevModalCountRef.current && !isHandlingPopStateRef.current) {
+      try {
+        window.history.pushState(
+          {
+            kgNav: true,
+            kind: 'modal',
+            tab: activeTabRef.current,
+            depth: openModalCount,
+          },
+          '',
+          window.location.pathname + window.location.search
+        );
+      } catch {
+        // Ignore history restrictions
+      }
+    }
+    prevModalCountRef.current = openModalCount;
+  }, [openModalCount]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentPath = window.location.pathname || '/';
+    const isKnownPath = currentPath === '/' || /^\/share\/[^/?#]+/i.test(currentPath);
+    const safeUrl = isKnownPath
+      ? currentPath + window.location.search
+      : '/' + window.location.search;
+
+    try {
+      window.history.replaceState(
+        { kgNav: true, kind: 'base', tab: activeTabRef.current },
+        '',
+        safeUrl
+      );
+      if (deepLinkStoryId) {
+        window.history.pushState(
+          { kgNav: true, kind: 'deep_link', tab: activeTabRef.current },
+          '',
+          safeUrl
+        );
+      }
+    } catch {
+      // Ignore history restrictions
+    }
+
+    const onPopState = () => {
+      isHandlingPopStateRef.current = true;
+      try {
+        handleBackNavigation();
+      } finally {
+        window.setTimeout(() => {
+          isHandlingPopStateRef.current = false;
+        }, 0);
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [deepLinkStoryId, handleBackNavigation]);
 
   const showToast = (msg: string, durationMs = 4500, variant: 'success' | 'error' = 'success') => {
     if (toastTimerRef.current) {
@@ -611,7 +891,7 @@ export default function App() {
       saved && saved.currentTime > 5 && (saved.duration <= 0 || saved.currentTime < saved.duration - 5)
         ? saved.currentTime
         : 0;
-    setIsMidRollAdOpen(false);
+    setMidRollBreak(null);
     setResumeTime(nextResume);
     setPlaybackTime(nextResume);
     setPlaybackDuration(0);
@@ -623,6 +903,11 @@ export default function App() {
     incrementSupabasePlay(story.id);
     recordAffinityBoost(story, 1, true);
   };
+
+  const handleContinueAfterAdBreak = useCallback(() => {
+    setMidRollBreak(null);
+    setIsPlaying(true);
+  }, []);
 
   const handleSeekAudio = useCallback((time: number) => {
     setPlaybackTime(time);
@@ -747,6 +1032,9 @@ export default function App() {
       return;
     }
     if (currentStory?.id === story.id) {
+      if (midRollBreak?.storyId === story.id) {
+        return;
+      }
       if (isPlaying) {
         setIsPlaying(false);
       } else {
@@ -1266,7 +1554,7 @@ export default function App() {
     const res = await insertSupabaseStory(fullStory);
     if (res.success) {
       setStories((prev) => [res.story, ...prev]);
-      setCurrentTab(fullStory.isMature ? 'mature' : 'feed');
+      navigateToTab(fullStory.isMature ? 'mature' : 'feed');
       syncWithSupabase();
       showToast('Nai-upload sa R2 at naka-sync na sa Supabase para makita sa lahat ng device!');
       return true;
@@ -1290,8 +1578,11 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
       <Navigation
-        currentTab={currentTab}
-        setCurrentTab={setCurrentTab}
+        currentTab={activeTab}
+        setCurrentTab={navigateToTab}
+        showBackBar={activeTab !== 'feed'}
+        backTitle="Bumalik sa KwentongGabi Feed"
+        onBack={handleBackNavigation}
         unreadApprovalsCount={unreadApprovalsCount}
         unreadNotificationsCount={unreadNotificationsCount}
         user={user}
@@ -1302,7 +1593,8 @@ export default function App() {
       />
 
       <main className="flex-1 pb-24">
-        {currentTab === 'feed' && (
+        <ErrorBoundary key={activeTab} onRecoverToFeed={recoverToFeed}>
+        {activeTab === 'feed' && (
           <FeedView
             stories={stories}
             usersList={usersList}
@@ -1339,13 +1631,15 @@ export default function App() {
             onOpenShare={(story) => setActiveShareStory(story)}
             onDownloadVideo={user.isAdmin ? handleAdminDownloadVideo : undefined}
             exportingStoryId={exportingStoryId}
+            midRollBreak={midRollBreak}
+            onContinueAfterAdBreak={handleContinueAfterAdBreak}
             onOpenPost={() => {
-              setCurrentTab('post');
+              navigateToTab('post');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenAuth={() => setIsAuthModalOpen(true)}
             onOpenMatureVault={() => {
-              setCurrentTab('mature');
+              navigateToTab('mature');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onRefresh={() => syncWithSupabase(true)}
@@ -1353,7 +1647,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'messenger' && (
+        {activeTab === 'messenger' && (
           <DirectMessengerView
             currentUser={user}
             usersList={usersList}
@@ -1361,7 +1655,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'mature' && (
+        {activeTab === 'mature' && (
           <MatureVaultView
             stories={stories}
             user={user}
@@ -1399,7 +1693,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'wallet' && (
+        {activeTab === 'wallet' && (
           <WalletView
             user={user}
             creditRequests={creditRequests}
@@ -1415,7 +1709,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'post' && (
+        {activeTab === 'post' && (
           <CreatorStudioView
             user={user}
             onPostStory={handlePostStory}
@@ -1423,18 +1717,18 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'profile' && (
+        {activeTab === 'profile' && (
           <ProfileDashboardView
             user={user}
             stories={stories}
             onPlayStory={handlePlayStory}
             onDeleteStory={handleDeleteStory}
             onOpenEditor={() => {
-              setCurrentTab('post');
+              navigateToTab('post');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenWallet={() => {
-              setCurrentTab('wallet');
+              navigateToTab('wallet');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onRefresh={() => syncWithSupabase(true)}
@@ -1442,7 +1736,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'admin' && user.isAdmin && (
+        {activeTab === 'admin' && user.isAdmin && (
           <AdminDashboardView
             creditRequests={creditRequests}
             onApproveRequest={handleApproveRequest}
@@ -1461,12 +1755,13 @@ export default function App() {
             exportingStoryId={exportingStoryId}
             onOpenAdminChat={() => setIsAdminChatOpen(true)}
             onOpenMyPosts={() => {
-              setCurrentTab('profile');
+              navigateToTab('profile');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onSyncNow={() => syncWithSupabase(true)}
           />
         )}
+        </ErrorBoundary>
       </main>
 
       <FooterView onOpenPromoDemo={() => setIsPromoModalOpen(true)} />
@@ -1494,16 +1789,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Policy-Safe Mid-Story Ad Break Card (Free stories > 5 mins, once per story, 60s global cooldown) */}
-      <MidRollAdBreakCard
-        story={currentStory}
-        isVisible={isMidRollAdOpen && !user.isAdmin && currentTab !== 'admin' && currentTab !== 'post'}
-        onContinueListening={() => {
-          setIsMidRollAdOpen(false);
-          setIsPlaying(true);
-        }}
-      />
-
       <AudioPlayer
         currentStory={currentStory}
         isPlaying={isPlaying}
@@ -1528,33 +1813,40 @@ export default function App() {
             setStoryProgressMap(saveStoryProgress(currentStory.id, ct, dur));
           }
 
-          // Policy-Safe Long-Story Mid-Roll Ad Break Check:
-          // - Free public story > 5 min (300s)
-          // - Non-admin user & non-admin tab
-          // - Max 1 break per story near midpoint (>= 48%)
-          // - 60-second global cooldown across stories
+          // YouTube-style Scheduled Mid-Roll Ad Break Check:
+          // - Free public story >= 5 min (300s)
+          // - Non-admin user & non-admin/editor tab
+          // - Each scheduled marker triggers at most once per story
+          // - 90-second global cooldown across stories/sessions
           const effectiveDur = dur > 0 ? dur : parseDurationToSeconds(currentStory.duration);
-          const isFreePublic =
-            !currentStory.isMature &&
-            currentStory.category !== 'Mature' &&
-            (currentStory.creditPrice === 0 || Boolean(currentStory.isEpisodeOne));
+          const markers = getStoryAdMarkers(currentStory, effectiveDur, user.isAdmin);
 
           if (
             isPlaying &&
-            !user.isAdmin &&
-            currentTab !== 'admin' &&
-            currentTab !== 'post' &&
-            isFreePublic &&
-            effectiveDur > 300 &&
-            ct >= effectiveDur * 0.48 &&
-            ct <= effectiveDur * 0.68 &&
-            !midRollShownIdsRef.current.has(currentStory.id) &&
-            now - lastMidRollAtRef.current >= 60_000
+            !midRollBreak &&
+            !isHandlingPopStateRef.current &&
+            activeTab !== 'admin' &&
+            activeTab !== 'post' &&
+            markers.length > 0 &&
+            now - lastMidRollAtRef.current >= MIDROLL_GLOBAL_COOLDOWN_MS
           ) {
-            midRollShownIdsRef.current.add(currentStory.id);
-            lastMidRollAtRef.current = now;
-            setIsPlaying(false);
-            setIsMidRollAdOpen(true);
+            const hitMarker = markers.find((m) => {
+              const key = `${currentStory.id}:${m.index}`;
+              if (midRollTriggeredKeysRef.current.has(key)) return false;
+              return ct >= m.timeSec && ct <= m.timeSec + 14;
+            });
+
+            if (hitMarker) {
+              midRollTriggeredKeysRef.current.add(`${currentStory.id}:${hitMarker.index}`);
+              lastMidRollAtRef.current = now;
+              setIsPlaying(false);
+              setMidRollBreak({
+                storyId: currentStory.id,
+                markerIndex: hitMarker.index,
+                totalMarkers: markers.length,
+                pausedAtSec: ct,
+              });
+            }
           }
         }}
         onSleepTimerTriggered={() => {
@@ -1596,8 +1888,8 @@ export default function App() {
       <TimedAudioAdToast
         isPlaying={isPlaying}
         hasActiveAudio={Boolean(currentStory)}
-        currentTab={currentTab}
-        isAdmin={user.isAdmin}
+        currentTab={activeTab}
+        isAdmin={user.isAdmin || Boolean(midRollBreak)}
         triggerSignal={adTriggerSignal}
       />
 
@@ -1670,7 +1962,7 @@ export default function App() {
         currentUser={user}
         usersList={usersList}
         onOpenAdminDashboard={() => {
-          setCurrentTab('admin');
+          navigateToTab('admin');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onLogin={(loggedInUser) => {
@@ -1691,7 +1983,7 @@ export default function App() {
             return [cleanUser, ...filtered];
           });
           if (cleanUser.isAdmin) {
-            setCurrentTab('admin');
+            navigateToTab('admin');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
           showToast(
@@ -1703,8 +1995,8 @@ export default function App() {
         onLogout={() => {
           setUser(INITIAL_USER);
           safeRemoveItem(CURRENT_USER_STORAGE_KEY);
-          if (currentTab === 'admin') {
-            setCurrentTab('feed');
+          if (activeTab === 'admin') {
+            navigateToTab('feed');
           }
           showToast('Naka-log out na.');
         }}

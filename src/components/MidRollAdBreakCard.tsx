@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Play, Sparkles } from 'lucide-react';
+import { ExternalLink, Play, Sparkles, Clock } from 'lucide-react';
 import { AudioStory } from '../types';
+import { MIDROLL_COUNTDOWN_SECONDS } from '../utils/adMarkers';
 
 interface MidRollAdBreakCardProps {
-  story: AudioStory | null;
-  isVisible: boolean;
+  story: AudioStory;
+  markerIndex: number;
+  totalMarkers: number;
+  pausedAtSec: number;
   onContinueListening: () => void;
 }
 
@@ -12,11 +15,29 @@ const MONETAG_SPONSOR_URL = 'https://arwf.org/4/124ee1f36de241c7343b305485326811
 
 export const MidRollAdBreakCard: React.FC<MidRollAdBreakCardProps> = ({
   story,
-  isVisible,
+  markerIndex,
+  totalMarkers,
+  pausedAtSec,
   onContinueListening,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [hasExternalFill, setHasExternalFill] = useState(false);
+  const [countdown, setCountdown] = useState<number>(MIDROLL_COUNTDOWN_SECONDS);
+
+  useEffect(() => {
+    setCountdown(MIDROLL_COUNTDOWN_SECONDS);
+    const interval = window.setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [story.id, markerIndex]);
 
   const iframeSrcDoc = useMemo(
     () => `<!DOCTYPE html>
@@ -51,7 +72,7 @@ export const MidRollAdBreakCard: React.FC<MidRollAdBreakCardProps> = ({
     <script data-cfasync="false" src="https://bicea.org/22/cda91a258d3f6631f38a40e8454c2c81"></script>
   </body>
 </html>`,
-    []
+    [story.id, markerIndex]
   );
 
   const checkFill = () => {
@@ -71,7 +92,6 @@ export const MidRollAdBreakCard: React.FC<MidRollAdBreakCardProps> = ({
   };
 
   useEffect(() => {
-    if (!isVisible) return;
     setHasExternalFill(false);
     const t1 = window.setTimeout(checkFill, 900);
     const t2 = window.setTimeout(checkFill, 2400);
@@ -79,81 +99,100 @@ export const MidRollAdBreakCard: React.FC<MidRollAdBreakCardProps> = ({
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [isVisible]);
+  }, [iframeSrcDoc]);
 
-  if (!isVisible || !story) return null;
+  const mins = Math.floor(pausedAtSec / 60);
+  const secs = Math.floor(pausedAtSec % 60);
+  const pausedTimestamp = `${mins}:${secs.toString().padStart(2, '0')}`;
+  const canSkip = countdown <= 0;
 
   return (
-    <aside
-      aria-label="Mid-Story Ad Break"
-      className="fixed z-40 bottom-20 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-20 sm:w-[400px] animate-fade-in"
+    <div
+      role="region"
+      aria-label="YouTube-Style Ad Break"
+      className="rounded-2xl border border-amber-500/55 bg-gradient-to-br from-[#1b0e12] via-[#12090d] to-[#0a080b] p-3.5 space-y-3 shadow-xl animate-fade-in"
     >
-      <div className="bg-zinc-950/95 backdrop-blur-xl border border-amber-500/45 rounded-2xl shadow-2xl shadow-black/90 p-3.5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="px-1.5 py-0.5 bg-amber-500 text-zinc-950 rounded text-[10px] font-extrabold uppercase tracking-wider shrink-0">
-                Ad Break
-              </span>
-              <span className="text-xs font-bold text-zinc-100 truncate">
-                Sponsored · KwentongGabi Partner
-              </span>
-            </div>
-            <p className="text-[11px] text-zinc-400 truncate mt-0.5">
-              Sandaling break sa kalagitnaan ng "{story.title}"
-            </p>
-          </div>
+      {/* Clear YouTube-Style Ad Break Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="px-2 py-0.5 bg-amber-400 text-zinc-950 rounded-md text-[10px] font-black uppercase tracking-wider shrink-0">
+            Ad Break {markerIndex + 1}/{Math.max(1, totalMarkers)}
+          </span>
+          <span className="text-[11px] font-bold text-zinc-100 truncate">
+            Sponsored · KwentongGabi Partner
+          </span>
         </div>
 
-        <div className="relative w-full min-h-[52px] rounded-xl border border-zinc-800 bg-gradient-to-r from-zinc-900 via-amber-950/20 to-zinc-900 overflow-hidden flex items-center justify-center">
-          {!hasExternalFill && (
-            <a
-              href={MONETAG_SPONSOR_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full px-3 py-2 flex items-center justify-between gap-2.5 hover:bg-amber-500/10 transition-colors group"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-zinc-100 truncate group-hover:text-amber-300">
-                    Suportado ng KwentongGabi Sponsors
-                  </div>
-                  <div className="text-[10px] text-zinc-400 truncate">
-                    Libre ang mga mahahabang Episode 1 dahil sa partners
-                  </div>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-[10px] font-mono tabular-nums text-amber-300 shrink-0">
+          <Clock className="w-3 h-3" />
+          {canSkip ? 'Ready' : `${countdown}s`}
+        </span>
+      </div>
+
+      <p className="text-[11px] text-zinc-300 leading-snug">
+        Sandaling break sa <span className="font-mono text-amber-300">{pausedTimestamp}</span> ng{' '}
+        <span className="font-semibold text-zinc-100">"{story.title}"</span>. Libre ang kwentong ito dahil sa ating sponsors.
+      </p>
+
+      {/* Bounded Non-Intrusive Sponsor Banner Slot */}
+      <div className="relative w-full min-h-[54px] rounded-xl border border-[#3a2229] bg-[#0e080b] overflow-hidden flex items-center justify-center">
+        {!hasExternalFill && (
+          <a
+            href={MONETAG_SPONSOR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full px-3 py-2 flex items-center justify-between gap-2.5 hover:bg-amber-500/10 transition-colors group"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-zinc-100 truncate group-hover:text-amber-300">
+                  Suportado ng KwentongGabi Sponsors
+                </div>
+                <div className="text-[10px] text-zinc-400 truncate">
+                  Libre ang mga mahahabang Episode 1 dahil sa partners
                 </div>
               </div>
-              <span className="text-[11px] font-bold text-amber-400 shrink-0 inline-flex items-center gap-1">
-                Visit <ExternalLink className="w-3 h-3" />
-              </span>
-            </a>
-          )}
+            </div>
+            <span className="text-[11px] font-bold text-amber-400 shrink-0 inline-flex items-center gap-1">
+              Visit <ExternalLink className="w-3 h-3" />
+            </span>
+          </a>
+        )}
 
-          <iframe
-            ref={iframeRef}
-            title="Mid-Story Sponsor Banner"
-            srcDoc={iframeSrcDoc}
-            onLoad={checkFill}
-            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-            scrolling="no"
-            className={
-              hasExternalFill
-                ? 'w-[320px] h-[50px] border-0 max-w-full block'
-                : 'w-0 h-0 border-0 opacity-0 pointer-events-none absolute'
-            }
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={onContinueListening}
-          className="w-full min-h-[42px] py-2 px-4 bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white font-bold text-xs rounded-xl shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
-        >
-          <Play className="w-4 h-4 fill-current" />
-          <span>Continue Listening</span>
-        </button>
+        <iframe
+          ref={iframeRef}
+          title="Mid-Story Sponsor Banner"
+          srcDoc={iframeSrcDoc}
+          onLoad={checkFill}
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          scrolling="no"
+          className={
+            hasExternalFill
+              ? 'w-[320px] h-[50px] border-0 max-w-full block'
+              : 'w-0 h-0 border-0 opacity-0 pointer-events-none absolute'
+          }
+        />
       </div>
-    </aside>
+
+      {/* Countdown -> Clear Skip / Continue Story Action */}
+      <button
+        type="button"
+        disabled={!canSkip}
+        onClick={onContinueListening}
+        className={`w-full min-h-[44px] py-2.5 px-4 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-all ${
+          canSkip
+            ? 'bg-gradient-to-r from-[#9f1d35] via-rose-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white shadow-lg active:scale-95 cursor-pointer'
+            : 'bg-zinc-900 border border-zinc-700 text-zinc-400 cursor-not-allowed'
+        }`}
+      >
+        <Play className="w-4 h-4 fill-current shrink-0" />
+        <span>
+          {canSkip
+            ? 'Skip / Continue Story'
+            : `Skip / Continue Story (${countdown}s)`}
+        </span>
+      </button>
+    </div>
   );
 };

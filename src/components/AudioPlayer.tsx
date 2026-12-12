@@ -83,13 +83,49 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     ambientMoodRef.current = null;
   };
 
-  // Cleanup Web Audio ambient context on unmount
+  const detachAudioElement = () => {
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.volume = 1;
+        audioRef.current.removeAttribute('src');
+        audioRef.current.load();
+      } catch {
+        // Ignore media detach errors
+      }
+    }
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'none';
+      } catch {
+        // Ignore unsupported playbackState reset
+      }
+    }
+  };
+
+  // Cleanup audio element, Web Audio ambient nodes, and MediaSession on unmount or pagehide
   useEffect(() => {
+    const handlePageHide = () => {
+      try {
+        if (audioRef.current && !audioRef.current.paused) {
+          audioRef.current.pause();
+        }
+      } catch {
+        // Ignore
+      }
+      stopAmbienceImmediately();
+      setIsPlaying(false);
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
     return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      detachAudioElement();
       stopAmbienceImmediately();
       if (ambientCtxRef.current && ambientCtxRef.current.state !== 'closed') {
         ambientCtxRef.current.close().catch(() => {});
       }
+      ambientCtxRef.current = null;
     };
   }, []);
 
@@ -153,25 +189,37 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
   // Smooth live volume updates for Auto-Ambience slider
   useEffect(() => {
-    if (!ambientGraphRef.current || !ambientCtxRef.current || !isPlaying || !ambienceEnabled) return;
-    const voiceVol = audioRef.current ? audioRef.current.volume : 1;
-    ambientGraphRef.current.masterGain.gain.setTargetAtTime(
-      Math.max(0.0001, ambienceVolume * voiceVol),
-      ambientCtxRef.current.currentTime,
-      0.1
-    );
+    const ctx = ambientCtxRef.current;
+    if (!ambientGraphRef.current || !ctx || ctx.state === 'closed' || !isPlaying || !ambienceEnabled) return;
+    try {
+      const voiceVol = audioRef.current ? audioRef.current.volume : 1;
+      ambientGraphRef.current.masterGain.gain.setTargetAtTime(
+        Math.max(0.0001, ambienceVolume * voiceVol),
+        ctx.currentTime,
+        0.1
+      );
+    } catch {
+      // Ignore param update error
+    }
   }, [ambienceVolume, ambienceEnabled, isPlaying]);
 
-  // Load new story audio and prepare resume offset
+  // Load new story audio or cleanly detach when story becomes null
   useEffect(() => {
     onPlaybackError?.(null);
     pendingResumeRef.current = resumeTime > 5 ? resumeTime : 0;
 
-    if (!currentStory || !audioRef.current) return;
+    if (!audioRef.current) return;
+    if (!currentStory) {
+      detachAudioElement();
+      stopAmbienceImmediately();
+      return;
+    }
+
     audioRef.current.volume = 1;
 
     if (!currentStory.audioUrl) {
-      audioRef.current.removeAttribute('src');
+      detachAudioElement();
+      stopAmbienceImmediately();
       setIsPlaying(false);
       return;
     }

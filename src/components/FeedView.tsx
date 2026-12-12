@@ -84,6 +84,13 @@ interface FeedViewProps {
   onRefresh?: () => void;
   isSyncing?: boolean;
   searchFocusSignal?: number;
+  midRollBreak?: {
+    storyId: string;
+    markerIndex: number;
+    totalMarkers: number;
+    pausedAtSec: number;
+  } | null;
+  onContinueAfterAdBreak?: () => void;
 }
 
 const FILTER_PILLS: FeedFilterOption[] = [
@@ -138,6 +145,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
   onRefresh,
   isSyncing = false,
   searchFocusSignal = 0,
+  midRollBreak = null,
+  onContinueAfterAdBreak,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<FeedFilterOption>('Lahat');
@@ -877,6 +886,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     onOpenShare={onOpenShare}
                     onDownloadVideo={user.isAdmin ? onDownloadVideo : undefined}
                     exportingStoryId={exportingStoryId}
+                    midRollBreak={midRollBreak}
+                    onContinueAfterAdBreak={onContinueAfterAdBreak}
                   />
                   {showAdAfter && (
                     <div className="md:col-span-2">

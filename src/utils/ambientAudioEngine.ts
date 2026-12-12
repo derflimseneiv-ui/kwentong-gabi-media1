@@ -114,6 +114,7 @@ export function attachAmbientSoundscapeNodes(
   masterGain.gain.setValueAtTime(Math.max(0.0001, initialGain), ctx.currentTime);
   masterGain.connect(destination);
 
+  let isDisposed = false;
   const oscs: OscillatorNode[] = [];
   const sources: AudioBufferSourceNode[] = [];
   const intervals: number[] = [];
@@ -190,20 +191,24 @@ export function attachAmbientSoundscapeNodes(
     const eerieNotes = [220, 233.08, 311.13, 196];
     let step = 0;
     const triggerEeriePing = () => {
-      if (ctx.state !== 'running') return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(eerieNotes[step % eerieNotes.length], now);
-      step += 1;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.075, now + 0.35);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
-      osc.connect(g);
-      g.connect(masterGain);
-      osc.start(now);
-      osc.stop(now + 3.7);
+      if (isDisposed || ctx.state !== 'running') return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(eerieNotes[step % eerieNotes.length], now);
+        step += 1;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.075, now + 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 3.7);
+      } catch {
+        // Ignore node scheduling errors after context close
+      }
     };
     intervals.push(window.setInterval(triggerEeriePing, 5200));
   } else if (profile === 'romance') {
@@ -254,20 +259,24 @@ export function attachAmbientSoundscapeNodes(
     const chimeScale = [523.25, 659.25, 587.33, 783.99, 493.88];
     let idx = 0;
     const triggerChime = () => {
-      if (ctx.state !== 'running') return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(chimeScale[idx % chimeScale.length], now);
-      idx += 1;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.065, now + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
-      osc.connect(g);
-      g.connect(masterGain);
-      osc.start(now);
-      osc.stop(now + 2.9);
+      if (isDisposed || ctx.state !== 'running') return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(chimeScale[idx % chimeScale.length], now);
+        idx += 1;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.065, now + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 2.9);
+      } catch {
+        // Ignore node scheduling errors after context close
+      }
     };
     intervals.push(window.setInterval(triggerChime, 3400));
   } else if (profile === 'mature') {
@@ -352,6 +361,7 @@ export function attachAmbientSoundscapeNodes(
   sources.push(noiseSrc);
 
   const cleanup = () => {
+    isDisposed = true;
     intervals.forEach((id) => window.clearInterval(id));
     oscs.forEach((osc) => {
       try {

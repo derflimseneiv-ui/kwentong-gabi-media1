@@ -34,6 +34,8 @@ import {
 } from '../utils/privacy';
 import { buildStoryShareUrl } from '../utils/storage';
 import { getAmbientMoodLabel, resolveAmbientMood } from '../utils/ambientAudioEngine';
+import { getStoryAdMarkers } from '../utils/adMarkers';
+import { MidRollAdBreakCard } from './MidRollAdBreakCard';
 import { SLEEP_TIMER_OPTIONS, SleepTimerMode } from './AudioPlayer';
 
 interface StoryCardProps {
@@ -70,6 +72,13 @@ interface StoryCardProps {
   onOpenShare: (story: AudioStory) => void;
   onDownloadVideo?: (story: AudioStory) => void;
   exportingStoryId?: string | null;
+  midRollBreak?: {
+    storyId: string;
+    markerIndex: number;
+    totalMarkers: number;
+    pausedAtSec: number;
+  } | null;
+  onContinueAfterAdBreak?: () => void;
 }
 
 const EQ_BAR_PATTERNS = [
@@ -110,6 +119,8 @@ export const StoryCard: React.FC<StoryCardProps> = ({
   onOpenShare,
   onDownloadVideo,
   exportingStoryId = null,
+  midRollBreak = null,
+  onContinueAfterAdBreak,
 }) => {
   const [showScript, setShowScript] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -146,6 +157,10 @@ export const StoryCard: React.FC<StoryCardProps> = ({
     !isCurrentStory && savedProgressTime > 5 && savedProgressTime < effectiveDuration - 5;
   const progressPercent =
     effectiveDuration > 0 ? Math.min(100, (effectiveTime / effectiveDuration) * 100) : 0;
+  const adMarkers = getStoryAdMarkers(story, effectiveDuration, user.isAdmin);
+  const isAdBreakHere = Boolean(
+    isCurrentStory && midRollBreak && midRollBreak.storyId === story.id
+  );
 
   const sleepBadgeText =
     sleepMode === 'end'
@@ -373,6 +388,8 @@ export const StoryCard: React.FC<StoryCardProps> = ({
               >
                 {isCurrentStory && playbackError ? (
                   playbackError
+                ) : isAdBreakHere ? (
+                  'Ad Break · Babalik pagkatapos ng countdown'
                 ) : isPlayingThis ? (
                   `On Air · ${ambienceEnabled ? ambientMoodLabel : 'Voice Only'}`
                 ) : isCurrentStory ? (
@@ -419,14 +436,30 @@ export const StoryCard: React.FC<StoryCardProps> = ({
           </div>
         </div>
 
-        {/* Clean Progress Bar with Seek Support */}
+        {/* Clean Progress Bar with YouTube-Style Ad Markers & Seek Support */}
         <div className="relative flex items-center pt-0.5">
-          <div className="w-full h-1.5 bg-[#25151c] rounded-full overflow-hidden pointer-events-none">
+          <div className="relative w-full h-1.5 bg-[#25151c] rounded-full overflow-hidden pointer-events-none">
             <div
               className="h-full bg-gradient-to-r from-rose-500 via-rose-400 to-amber-400 transition-[width] duration-150"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
+          {adMarkers.map((marker) => {
+            const passed = effectiveTime >= marker.timeSec;
+            return (
+              <span
+                key={`ad_marker_${marker.index}`}
+                aria-hidden="true"
+                title={`Scheduled Ad Break · ${formatDurationSeconds(marker.timeSec)}`}
+                style={{ left: `${marker.ratio * 100}%` }}
+                className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-2.5 rounded-[2px] pointer-events-none transition-colors ${
+                  passed
+                    ? 'bg-amber-300/45'
+                    : 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]'
+                }`}
+              />
+            );
+          })}
           <input
             type="range"
             aria-label={`Progress ng ${story.title}`}
@@ -434,7 +467,9 @@ export const StoryCard: React.FC<StoryCardProps> = ({
             max={effectiveDuration}
             step={0.5}
             value={effectiveTime}
+            disabled={isAdBreakHere}
             onChange={(e) => {
+              if (isAdBreakHere) return;
               const nextTime = Number(e.target.value);
               if (!isCurrentStory) {
                 onTogglePlay(story, isUnlocked);
@@ -442,9 +477,20 @@ export const StoryCard: React.FC<StoryCardProps> = ({
               }
               onSeekAudio?.(nextTime);
             }}
-            className="absolute inset-0 w-full h-5 -top-1.5 opacity-0 cursor-pointer"
+            className="absolute inset-0 w-full h-5 -top-1.5 opacity-0 cursor-pointer disabled:cursor-not-allowed"
           />
         </div>
+
+        {/* Inline YouTube-Style Mid-Roll Ad Break Panel */}
+        {isAdBreakHere && midRollBreak && onContinueAfterAdBreak && (
+          <MidRollAdBreakCard
+            story={story}
+            markerIndex={midRollBreak.markerIndex}
+            totalMarkers={midRollBreak.totalMarkers}
+            pausedAtSec={midRollBreak.pausedAtSec}
+            onContinueListening={onContinueAfterAdBreak}
+          />
+        )}
 
         {/* Active Card Integrated Midnight Controls (Auto-Ambience + Sleep Timer) */}
         {isCurrentStory && (
