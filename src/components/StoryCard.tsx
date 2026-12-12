@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Play,
   Pause,
@@ -128,6 +128,26 @@ export const StoryCard: React.FC<StoryCardProps> = ({
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
+
+  useEffect(() => {
+    const closeCardOverlays = () => {
+      setShowScript(false);
+      setConfirmingDelete(false);
+      setShowSleepOptions(false);
+      setShowShareMenu(false);
+    };
+    window.addEventListener('kwentonggabi:close-overlays', closeCardOverlays);
+    return () => window.removeEventListener('kwentonggabi:close-overlays', closeCardOverlays);
+  }, []);
+
+  const notifyOverlayOpened = (opened: boolean, kind: string) => {
+    if (!opened) return;
+    try {
+      window.dispatchEvent(new CustomEvent('kwentonggabi:push-guard', { detail: { kind } }));
+    } catch {
+      // Ignore event dispatch error
+    }
+  };
 
   const isUnlocked =
     user.isAdmin ||
@@ -532,7 +552,13 @@ export const StoryCard: React.FC<StoryCardProps> = ({
               {onSelectSleepMode && (
                 <button
                   type="button"
-                  onClick={() => setShowSleepOptions((prev) => !prev)}
+                  onClick={() =>
+                    setShowSleepOptions((prev) => {
+                      const next = !prev;
+                      notifyOverlayOpened(next, 'card_sleep');
+                      return next;
+                    })
+                  }
                   className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold inline-flex items-center gap-1 transition-colors shrink-0 ${
                     sleepMode !== 'off'
                       ? 'bg-rose-600/25 text-amber-200 border border-rose-500/45'
@@ -609,7 +635,13 @@ export const StoryCard: React.FC<StoryCardProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setShowShareMenu((prev) => !prev)}
+              onClick={() =>
+                setShowShareMenu((prev) => {
+                  const next = !prev;
+                  notifyOverlayOpened(next, 'card_share');
+                  return next;
+                })
+              }
               className={`min-h-[36px] flex items-center gap-1 transition-colors ${
                 showShareMenu ? 'text-amber-300 font-semibold' : 'hover:text-rose-400'
               }`}
@@ -664,7 +696,13 @@ export const StoryCard: React.FC<StoryCardProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowScript(!showScript)}
+            onClick={() =>
+              setShowScript((prev) => {
+                const next = !prev;
+                notifyOverlayOpened(next, 'card_script');
+                return next;
+              })
+            }
             className={`min-h-[36px] flex items-center gap-1 transition-colors ${
               showScript ? 'text-amber-400 font-semibold' : 'hover:text-zinc-200'
             }`}

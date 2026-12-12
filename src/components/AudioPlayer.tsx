@@ -87,7 +87,15 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     if (audioRef.current) {
       try {
         audioRef.current.pause();
+      } catch {
+        // Ignore pause error
+      }
+      try {
         audioRef.current.volume = 1;
+      } catch {
+        // Ignore volume reset error
+      }
+      try {
         audioRef.current.removeAttribute('src');
         audioRef.current.load();
       } catch {
@@ -103,27 +111,45 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     }
   };
 
-  // Cleanup audio element, Web Audio ambient nodes, and MediaSession on unmount or pagehide
+  // Cleanup audio element, Web Audio ambient nodes, and MediaSession on unmount, stop-audio, or pagehide
   useEffect(() => {
-    const handlePageHide = () => {
+    const safeStopAll = () => {
       try {
         if (audioRef.current && !audioRef.current.paused) {
           audioRef.current.pause();
         }
       } catch {
-        // Ignore
+        // Ignore audio pause errors
       }
       stopAmbienceImmediately();
-      setIsPlaying(false);
+    };
+
+    const handlePageHide = () => {
+      safeStopAll();
+      try {
+        setIsPlaying(false);
+      } catch {
+        // Ignore state error on unload
+      }
+    };
+
+    const handleGlobalStopAudio = () => {
+      safeStopAll();
     };
 
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('kwentonggabi:stop-audio', handleGlobalStopAudio);
     return () => {
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('kwentonggabi:stop-audio', handleGlobalStopAudio);
       detachAudioElement();
       stopAmbienceImmediately();
-      if (ambientCtxRef.current && ambientCtxRef.current.state !== 'closed') {
-        ambientCtxRef.current.close().catch(() => {});
+      try {
+        if (ambientCtxRef.current && ambientCtxRef.current.state !== 'closed') {
+          ambientCtxRef.current.close().catch(() => {});
+        }
+      } catch {
+        // Ignore AudioContext close error
       }
       ambientCtxRef.current = null;
     };
@@ -215,7 +241,11 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       return;
     }
 
-    audioRef.current.volume = 1;
+    try {
+      audioRef.current.volume = 1;
+    } catch {
+      // Ignore volume reset error
+    }
 
     if (!currentStory.audioUrl) {
       detachAudioElement();
@@ -224,15 +254,20 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       return;
     }
 
-    audioRef.current.src = currentStory.audioUrl;
-    audioRef.current.load();
+    try {
+      audioRef.current.src = currentStory.audioUrl;
+      audioRef.current.load();
 
-    if (isPlaying) {
-      audioRef.current.play().catch((err) => {
-        console.warn('Audio play error:', err);
-        setIsPlaying(false);
-        onPlaybackError?.('Hindi ma-stream ang audio sa ngayon.');
-      });
+      if (isPlaying) {
+        audioRef.current.play().catch((err) => {
+          console.warn('Audio play error:', err);
+          setIsPlaying(false);
+          onPlaybackError?.('Hindi ma-stream ang audio sa ngayon.');
+        });
+      }
+    } catch {
+      setIsPlaying(false);
+      onPlaybackError?.('Hindi ma-stream ang audio sa ngayon.');
     }
   }, [currentStory?.id, currentStory?.audioUrl]);
 
@@ -240,31 +275,43 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   useEffect(() => {
     if (!audioRef.current || !currentStory?.audioUrl) return;
     if (isPlaying) {
-      if (sleepMode === 'off') {
-        audioRef.current.volume = 1;
+      try {
+        if (sleepMode === 'off') {
+          audioRef.current.volume = 1;
+        }
+        audioRef.current
+          .play()
+          .then(() => onPlaybackError?.(null))
+          .catch((err) => {
+            console.warn('Audio play error:', err);
+            setIsPlaying(false);
+          });
+      } catch {
+        setIsPlaying(false);
       }
-      audioRef.current
-        .play()
-        .then(() => onPlaybackError?.(null))
-        .catch((err) => {
-          console.warn('Audio play error:', err);
-          setIsPlaying(false);
-        });
     } else {
-      audioRef.current.pause();
+      try {
+        audioRef.current.pause();
+      } catch {
+        // Ignore pause errors
+      }
     }
   }, [isPlaying, currentStory?.audioUrl]);
 
   // Apply external scrub/seek requests coming from StoryCard inline scrubber
   useEffect(() => {
     if (!seekRequest || !audioRef.current) return;
-    const maxDur = Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 0;
-    const clamped =
-      maxDur > 0
-        ? Math.min(Math.max(0, seekRequest.time), maxDur)
-        : Math.max(0, seekRequest.time);
-    audioRef.current.currentTime = clamped;
-    onTimeProgress?.(clamped, maxDur);
+    try {
+      const maxDur = Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 0;
+      const clamped =
+        maxDur > 0
+          ? Math.min(Math.max(0, seekRequest.time), maxDur)
+          : Math.max(0, seekRequest.time);
+      audioRef.current.currentTime = clamped;
+      onTimeProgress?.(clamped, maxDur);
+    } catch {
+      // Ignore seek errors before metadata is ready
+    }
   }, [seekRequest?.seq]);
 
   // Timed Sleep Timer countdown + 10-second smooth volume fade-out (voice + ambience)
@@ -280,21 +327,29 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         const next = prev - 1;
         const fadeFactor = next <= 10 && next > 0 ? Math.max(0.02, next / 10) : 1;
 
-        if (audioRef.current) {
-          audioRef.current.volume = fadeFactor;
-        }
-        if (ambientGraphRef.current && ambientCtxRef.current && ambienceEnabled) {
-          ambientGraphRef.current.masterGain.gain.setTargetAtTime(
-            Math.max(0.0001, ambienceVolume * fadeFactor),
-            ambientCtxRef.current.currentTime,
-            0.15
-          );
+        try {
+          if (audioRef.current) {
+            audioRef.current.volume = fadeFactor;
+          }
+          if (ambientGraphRef.current && ambientCtxRef.current && ambienceEnabled) {
+            ambientGraphRef.current.masterGain.gain.setTargetAtTime(
+              Math.max(0.0001, ambienceVolume * fadeFactor),
+              ambientCtxRef.current.currentTime,
+              0.15
+            );
+          }
+        } catch {
+          // Ignore fade update error
         }
 
         if (next <= 0) {
-          if (audioRef.current) {
-            audioRef.current.pause();
-            audioRef.current.volume = 1;
+          try {
+            if (audioRef.current) {
+              audioRef.current.pause();
+              audioRef.current.volume = 1;
+            }
+          } catch {
+            // Ignore pause error
           }
           stopAmbienceImmediately();
           setIsPlaying(false);
@@ -368,24 +423,30 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
   const handleTimeUpdate = () => {
     if (!audioRef.current) return;
-    const ct = audioRef.current.currentTime;
-    const dur = Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 0;
+    let ct = 0;
+    let dur = 0;
+    try {
+      ct = audioRef.current.currentTime;
+      dur = Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 0;
 
-    // Smooth 10-second fade-out for "End of Story" sleep timer
-    if (sleepMode === 'end' && dur > 12) {
-      const remainingToEnd = dur - ct;
-      const fadeFactor =
-        remainingToEnd <= 10 && remainingToEnd >= 0
-          ? Math.max(0.02, remainingToEnd / 10)
-          : 1;
-      audioRef.current.volume = fadeFactor;
-      if (ambientGraphRef.current && ambientCtxRef.current && ambienceEnabled) {
-        ambientGraphRef.current.masterGain.gain.setTargetAtTime(
-          Math.max(0.0001, ambienceVolume * fadeFactor),
-          ambientCtxRef.current.currentTime,
-          0.15
-        );
+      // Smooth 10-second fade-out for "End of Story" sleep timer
+      if (sleepMode === 'end' && dur > 12) {
+        const remainingToEnd = dur - ct;
+        const fadeFactor =
+          remainingToEnd <= 10 && remainingToEnd >= 0
+            ? Math.max(0.02, remainingToEnd / 10)
+            : 1;
+        audioRef.current.volume = fadeFactor;
+        if (ambientGraphRef.current && ambientCtxRef.current && ambienceEnabled) {
+          ambientGraphRef.current.masterGain.gain.setTargetAtTime(
+            Math.max(0.0001, ambienceVolume * fadeFactor),
+            ambientCtxRef.current.currentTime,
+            0.15
+          );
+        }
       }
+    } catch {
+      // Ignore audio update errors
     }
 
     if (
@@ -414,14 +475,18 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       preload="metadata"
       playsInline
       onLoadedMetadata={() => {
-        if (audioRef.current && Number.isFinite(audioRef.current.duration)) {
-          const dur = audioRef.current.duration;
-          const targetResume = pendingResumeRef.current;
-          pendingResumeRef.current = 0;
-          if (targetResume > 5 && (dur <= 0 || targetResume < dur - 5)) {
-            audioRef.current.currentTime = targetResume;
+        try {
+          if (audioRef.current && Number.isFinite(audioRef.current.duration)) {
+            const dur = audioRef.current.duration;
+            const targetResume = pendingResumeRef.current;
+            pendingResumeRef.current = 0;
+            if (targetResume > 5 && (dur <= 0 || targetResume < dur - 5)) {
+              audioRef.current.currentTime = targetResume;
+            }
+            onTimeProgress?.(audioRef.current.currentTime || 0, dur);
           }
-          onTimeProgress?.(audioRef.current.currentTime || 0, dur);
+        } catch {
+          // Ignore metadata seek error
         }
       }}
       onTimeUpdate={handleTimeUpdate}

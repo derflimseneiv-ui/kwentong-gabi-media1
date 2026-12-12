@@ -616,6 +616,7 @@ export default function App() {
   // Mobile Back button (popstate) & history stack synchronization
   const isHandlingPopStateRef = useRef<boolean>(false);
   const prevModalCountRef = useRef<number>(0);
+  const isFeedFilteredRef = useRef<boolean>(false);
   const activeTabRef = useRef<string>(activeTab);
   const currentStoryRef = useRef<AudioStory | null>(currentStory);
   const highlightedStoryIdRef = useRef<string | null>(highlightedStoryId);
@@ -632,6 +633,47 @@ export default function App() {
     highlightedStoryIdRef.current = highlightedStoryId;
   }, [highlightedStoryId]);
 
+  const stopAllAudioSafely = useCallback(() => {
+    try {
+      window.dispatchEvent(new CustomEvent('kwentonggabi:stop-audio'));
+    } catch {
+      // Ignore event dispatch failure
+    }
+    try {
+      if (typeof document !== 'undefined') {
+        document.querySelectorAll('audio').forEach((audioEl) => {
+          try {
+            audioEl.pause();
+          } catch {
+            // Ignore per-element pause errors
+          }
+        });
+      }
+    } catch {
+      // Ignore DOM lookup error
+    }
+    setIsPlaying(false);
+  }, []);
+
+  const pushFeedGuardHistory = useCallback((kind = 'feed_guard', tabName?: string) => {
+    if (typeof window === 'undefined' || isHandlingPopStateRef.current) return;
+    try {
+      window.history.pushState(
+        {
+          kwentongGabiFeed: true,
+          kwentongGabiGuard: true,
+          kgNav: true,
+          kind,
+          tab: tabName || activeTabRef.current || 'feed',
+        },
+        '',
+        window.location.href || '/'
+      );
+    } catch {
+      // Ignore restricted history API in sandboxed WebViews
+    }
+  }, []);
+
   const navigateToTab = useCallback(
     (nextTab: string) => {
       const safeNext = resolveSafeTab(nextTab, user.isAdmin);
@@ -642,29 +684,17 @@ export default function App() {
         safeNext !== 'mature' &&
         (currentStoryRef.current?.isMature || currentStoryRef.current?.category === 'Mature')
       ) {
-        setIsPlaying(false);
+        stopAllAudioSafely();
         setCurrentStory(null);
       }
 
       setCurrentTab(safeNext);
 
-      if (
-        typeof window !== 'undefined' &&
-        !isHandlingPopStateRef.current &&
-        safeNext !== prevTab
-      ) {
-        try {
-          window.history.pushState(
-            { kgNav: true, kind: 'tab', tab: safeNext },
-            '',
-            '/'
-          );
-        } catch {
-          // Ignore restricted history API in sandboxed WebViews
-        }
+      if (typeof window !== 'undefined' && !isHandlingPopStateRef.current && safeNext !== prevTab) {
+        pushFeedGuardHistory('tab', safeNext);
       }
     },
-    [user.isAdmin]
+    [user.isAdmin, stopAllAudioSafely, pushFeedGuardHistory]
   );
 
   const handleFocusSearch = useCallback(() => {
@@ -678,7 +708,7 @@ export default function App() {
     } catch {
       // Ignore abort errors
     }
-    setIsPlaying(false);
+    stopAllAudioSafely();
     setCurrentStory(null);
     setHighlightedStoryId(null);
     setMidRollBreak(null);
@@ -696,12 +726,33 @@ export default function App() {
     setCurrentTab('feed');
     if (typeof window !== 'undefined') {
       try {
-        window.history.replaceState({ kgNav: true, kind: 'base', tab: 'feed' }, '', '/');
+        window.dispatchEvent(new CustomEvent('kwentonggabi:close-overlays'));
+        window.dispatchEvent(new CustomEvent('kwentonggabi:reset-feed-filters'));
+      } catch {
+        // Ignore custom event errors
+      }
+      try {
+        window.history.replaceState(
+          { kwentongGabiFeed: true, kwentongGabiBase: true, kgNav: true, kind: 'base', tab: 'feed' },
+          '',
+          '/'
+        );
+        window.history.pushState(
+          {
+            kwentongGabiFeed: true,
+            kwentongGabiGuard: true,
+            kgNav: true,
+            kind: 'feed_guard',
+            tab: 'feed',
+          },
+          '',
+          '/'
+        );
       } catch {
         // Ignore history restrictions
       }
     }
-  }, []);
+  }, [stopAllAudioSafely]);
 
   const closeTopModalRef = useRef<() => boolean>(() => false);
   closeTopModalRef.current = () => {
@@ -757,30 +808,44 @@ export default function App() {
   };
 
   const handleBackNavigation = useCallback(() => {
+    // 1. Safely pause active audio & Web Audio ambience inside try/catch blocks
+    stopAllAudioSafely();
+
+    // 2. Close any card-level drawers (script, share menu, sleep timer) or policy modals
+    try {
+      window.dispatchEvent(new CustomEvent('kwentonggabi:close-overlays'));
+    } catch {
+      // Ignore overlay event errors
+    }
+
+    // 3. Close any open global modal first
     if (closeTopModalRef.current()) {
       return;
     }
 
+    // 4. Exit any sub-view (including 18+ age-gate prompt / Vault, Wallet, Studio, Profile, Admin, Messenger)
     if (activeTabRef.current !== 'feed') {
       try {
         exportAbortRef.current?.abort();
       } catch {
         // Ignore abort errors
       }
-      setIsPlaying(false);
-      if (
-        activeTabRef.current === 'mature' ||
-        currentStoryRef.current?.isMature ||
-        currentStoryRef.current?.category === 'Mature'
-      ) {
-        setCurrentStory(null);
-      }
+      setCurrentStory(null);
       setHighlightedStoryId(null);
+      try {
+        window.dispatchEvent(new CustomEvent('kwentonggabi:reset-feed-filters'));
+      } catch {
+        // Ignore reset filter errors
+      }
       setCurrentTab('feed');
       if (typeof window !== 'undefined') {
         try {
           if (window.location.pathname !== '/') {
-            window.history.replaceState({ kgNav: true, kind: 'base', tab: 'feed' }, '', '/');
+            window.history.replaceState(
+              { kwentongGabiFeed: true, kwentongGabiBase: true, kgNav: true, kind: 'base', tab: 'feed' },
+              '',
+              '/'
+            );
           }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch {
@@ -790,22 +855,36 @@ export default function App() {
       return;
     }
 
-    // Already on feed: normalize any sub-path (/share/:id or unknown path) cleanly & keep feed active
-    if (typeof window !== 'undefined') {
-      const hasSubPath = window.location.pathname !== '/';
-      if (hasSubPath || highlightedStoryIdRef.current) {
-        setIsPlaying(false);
-        setCurrentStory(null);
-        setHighlightedStoryId(null);
-      }
+    // 5. If already on the main feed, dismiss any story focus, deep-link, or active filter/search
+    if (
+      currentStoryRef.current ||
+      highlightedStoryIdRef.current ||
+      isFeedFilteredRef.current ||
+      (typeof window !== 'undefined' && window.location.pathname !== '/')
+    ) {
+      setCurrentStory(null);
+      setHighlightedStoryId(null);
       try {
-        window.history.replaceState({ kgNav: true, kind: 'base', tab: 'feed' }, '', '/');
+        window.dispatchEvent(new CustomEvent('kwentonggabi:reset-feed-filters'));
       } catch {
-        // Ignore history restrictions
+        // Ignore reset filter errors
+      }
+      if (typeof window !== 'undefined') {
+        try {
+          window.history.replaceState(
+            { kwentongGabiFeed: true, kwentongGabiBase: true, kgNav: true, kind: 'base', tab: 'feed' },
+            '',
+            '/'
+          );
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch {
+          // Ignore scroll/history errors
+        }
       }
     }
+
     setCurrentTab('feed');
-  }, []);
+  }, [stopAllAudioSafely]);
 
   const openModalCount =
     (midRollBreak ? 1 : 0) +
@@ -824,23 +903,10 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (openModalCount > prevModalCountRef.current && !isHandlingPopStateRef.current) {
-      try {
-        window.history.pushState(
-          {
-            kgNav: true,
-            kind: 'modal',
-            tab: activeTabRef.current,
-            depth: openModalCount,
-          },
-          '',
-          window.location.pathname + window.location.search
-        );
-      } catch {
-        // Ignore history restrictions
-      }
+      pushFeedGuardHistory('modal', activeTabRef.current);
     }
     prevModalCountRef.current = openModalCount;
-  }, [openModalCount]);
+  }, [openModalCount, pushFeedGuardHistory]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -851,37 +917,107 @@ export default function App() {
       ? currentPath + window.location.search
       : '/' + window.location.search;
 
+    const ensureGuardEntry = (kind = 'feed_guard') => {
+      try {
+        const st = window.history.state as { kwentongGabiGuard?: boolean } | null;
+        if (!st || !st.kwentongGabiGuard) {
+          window.history.pushState(
+            {
+              kwentongGabiFeed: true,
+              kwentongGabiGuard: true,
+              kgNav: true,
+              kind,
+              tab: activeTabRef.current || 'feed',
+            },
+            '',
+            window.location.pathname === '/' ? '/' : window.location.href || '/'
+          );
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    };
+
     try {
       window.history.replaceState(
-        { kgNav: true, kind: 'base', tab: activeTabRef.current },
+        {
+          kwentongGabiFeed: true,
+          kwentongGabiBase: true,
+          kgNav: true,
+          kind: 'base',
+          tab: activeTabRef.current,
+        },
         '',
         safeUrl
       );
-      if (deepLinkStoryId) {
-        window.history.pushState(
-          { kgNav: true, kind: 'deep_link', tab: activeTabRef.current },
-          '',
-          safeUrl
-        );
-      }
+      window.history.pushState(
+        {
+          kwentongGabiFeed: true,
+          kwentongGabiGuard: true,
+          kgNav: true,
+          kind: deepLinkStoryId ? 'deep_link' : 'feed_trap',
+          tab: activeTabRef.current,
+        },
+        '',
+        safeUrl
+      );
     } catch {
       // Ignore history restrictions
     }
 
     const onPopState = () => {
       isHandlingPopStateRef.current = true;
+      window.__kgPopStateActive = true;
       try {
         handleBackNavigation();
+      } catch {
+        recoverToFeed();
       } finally {
+        // Always re-push a { kwentongGabiFeed: true } trap entry if we popped back onto base/null
+        // so repeated mobile Back presses stay safely on the KwentongGabi feed instead of blanking out
+        ensureGuardEntry('feed_guard');
         window.setTimeout(() => {
           isHandlingPopStateRef.current = false;
         }, 0);
+        window.setTimeout(() => {
+          window.__kgPopStateActive = false;
+        }, 120);
       }
     };
 
+    const onPageShow = () => {
+      isHandlingPopStateRef.current = false;
+      ensureGuardEntry('pageshow_guard');
+    };
+
+    const onPushGuard = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ kind?: string }>)?.detail;
+      pushFeedGuardHistory(detail?.kind || 'overlay');
+    };
+
+    const onFilterStateChange = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ active?: boolean }>)?.detail;
+      isFeedFilteredRef.current = Boolean(detail?.active);
+    };
+
+    const onRecoverFeed = () => {
+      recoverToFeed();
+    };
+
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [deepLinkStoryId, handleBackNavigation]);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('kwentonggabi:push-guard', onPushGuard);
+    window.addEventListener('kwentonggabi:feed-filter-state', onFilterStateChange);
+    window.addEventListener('kwentonggabi:recover-feed', onRecoverFeed);
+
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('kwentonggabi:push-guard', onPushGuard);
+      window.removeEventListener('kwentonggabi:feed-filter-state', onFilterStateChange);
+      window.removeEventListener('kwentonggabi:recover-feed', onRecoverFeed);
+    };
+  }, [deepLinkStoryId, handleBackNavigation, recoverToFeed, pushFeedGuardHistory]);
 
   const showToast = (msg: string, durationMs = 4500, variant: 'success' | 'error' = 'success') => {
     if (toastTimerRef.current) {
@@ -939,6 +1075,7 @@ export default function App() {
     setPlaybackDuration(0);
     setCurrentStory(story);
     setIsPlaying(true);
+    pushFeedGuardHistory('story_focus', activeTabRef.current);
     setStories((prev) =>
       prev.map((s) => (s.id === story.id ? { ...s, playsCount: s.playsCount + 1 } : s))
     );

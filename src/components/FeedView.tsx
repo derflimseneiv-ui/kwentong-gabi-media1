@@ -152,6 +152,42 @@ export const FeedView: React.FC<FeedViewProps> = ({
   const [selectedFilter, setSelectedFilter] = useState<FeedFilterOption>('Lahat');
   const [sortMode, setSortMode] = useState<FeedSortMode>('for_you');
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const wasFilteredRef = React.useRef(false);
+
+  useEffect(() => {
+    const isNowFiltered =
+      selectedFilter !== 'Lahat' || sortMode !== 'for_you' || searchTerm.trim().length > 0;
+
+    if (isNowFiltered && !wasFilteredRef.current) {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('kwentonggabi:push-guard', { detail: { kind: 'feed_filter' } })
+        );
+      } catch {
+        // Ignore event dispatch error
+      }
+    }
+    wasFilteredRef.current = isNowFiltered;
+    try {
+      window.dispatchEvent(
+        new CustomEvent('kwentonggabi:feed-filter-state', {
+          detail: { active: isNowFiltered },
+        })
+      );
+    } catch {
+      // Ignore event dispatch error
+    }
+  }, [selectedFilter, sortMode, searchTerm]);
+
+  useEffect(() => {
+    const handleResetFilters = () => {
+      setSearchTerm('');
+      setSelectedFilter('Lahat');
+      setSortMode('for_you');
+    };
+    window.addEventListener('kwentonggabi:reset-feed-filters', handleResetFilters);
+    return () => window.removeEventListener('kwentonggabi:reset-feed-filters', handleResetFilters);
+  }, []);
 
   useEffect(() => {
     if (!searchFocusSignal) return;

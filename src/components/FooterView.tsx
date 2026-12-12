@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PolicyModal } from './PolicyModal';
 import { ExternalLink, Copy, Check, Sparkles } from 'lucide-react';
 
@@ -12,9 +12,22 @@ export const FooterView: React.FC<FooterViewProps> = ({ onOpenPromoDemo }) => {
   const [copied, setCopied] = useState(false);
   const renderUrl = 'https://kwentong-gabi-media1.onrender.com';
 
+  useEffect(() => {
+    const closeOverlays = () => setModalOpen(false);
+    window.addEventListener('kwentonggabi:close-overlays', closeOverlays);
+    return () => window.removeEventListener('kwentonggabi:close-overlays', closeOverlays);
+  }, []);
+
   const openPolicy = (policy: 'privacy' | 'terms' | 'monetization' | 'ads') => {
     setInitialPolicy(policy);
     setModalOpen(true);
+    try {
+      window.dispatchEvent(
+        new CustomEvent('kwentonggabi:push-guard', { detail: { kind: 'policy_modal' } })
+      );
+    } catch {
+      // Ignore event dispatch error
+    }
   };
 
   const handleCopy = () => {

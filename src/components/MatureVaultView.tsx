@@ -83,6 +83,16 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
   const [sortMode, setSortMode] = useState<FeedSortMode>('for_you');
   const [searchTerm, setSearchTerm] = useState('');
 
+  React.useEffect(() => {
+    const resetVault = () => {
+      setSearchTerm('');
+      setSortMode('for_you');
+      setIsAgeVerified(false);
+    };
+    window.addEventListener('kwentonggabi:reset-feed-filters', resetVault);
+    return () => window.removeEventListener('kwentonggabi:reset-feed-filters', resetVault);
+  }, []);
+
   const sortOptions: { id: FeedSortMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'for_you', label: 'For You', icon: Sparkles },
     { id: 'trending', label: 'Trending', icon: Flame },
@@ -135,7 +145,16 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
             <CheckCircle2 className="w-4 h-4 text-rose-500" /> Kumpirmahin na ikaw ay 18+ na.
           </div>
           <button
-            onClick={() => setIsAgeVerified(true)}
+            onClick={() => {
+              setIsAgeVerified(true);
+              try {
+                window.dispatchEvent(
+                  new CustomEvent('kwentonggabi:push-guard', { detail: { kind: 'vault_verified' } })
+                );
+              } catch {
+                // Ignore event error
+              }
+            }}
             className="w-full py-3.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-bold text-sm rounded-xl shadow-xl shadow-rose-950/60 transition-all flex items-center justify-center gap-2"
           >
             Oo, 18+ Na Ako (Pumasok sa Vault)
