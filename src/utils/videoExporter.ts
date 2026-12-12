@@ -360,16 +360,31 @@ export async function exportStoryAsVideo({
     canvas = document.createElement('canvas');
     canvas.width = 1280;
     canvas.height = 720;
+    canvas.style.position = 'fixed';
+    canvas.style.left = '-9999px';
+    canvas.style.top = '-9999px';
+    canvas.style.width = '1280px';
+    canvas.style.height = '720px';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.opacity = '0.01';
+    document.body.appendChild(canvas);
+
     const ctx = canvas.getContext('2d');
     if (!ctx) {
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
       throw new Error('Hindi ma-initialize ang Canvas 2D context.');
     }
 
-    const canvasStream = canvas.captureStream(24);
-    combinedStream = new MediaStream([
-      ...canvasStream.getVideoTracks(),
-      ...mediaDest.stream.getAudioTracks(),
-    ]);
+    const canvasStream = canvas.captureStream(30);
+    const videoTracks = canvasStream.getVideoTracks();
+    const audioTracks = mediaDest.stream.getAudioTracks();
+
+    if (videoTracks.length === 0) {
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      throw new Error('Nabigong makuha ang video stream tracks mula sa canvas.');
+    }
+
+    combinedStream = new MediaStream([...videoTracks, ...audioTracks]);
 
     const chunks: BlobPart[] = [];
     recorder = new MediaRecorder(combinedStream, {
@@ -722,6 +737,13 @@ export async function exportStoryAsVideo({
     if (canvas) {
       canvas.width = 0;
       canvas.height = 0;
+      if (canvas.parentNode) {
+        try {
+          canvas.parentNode.removeChild(canvas);
+        } catch {
+          // Ignore remove child error
+        }
+      }
     }
   }
 }

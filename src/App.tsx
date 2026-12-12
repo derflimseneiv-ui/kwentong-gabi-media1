@@ -45,6 +45,7 @@ import { DirectMessengerView } from './components/DirectMessengerView';
 import { PromoDemoModal } from './components/PromoDemoModal';
 import { TimedAudioAdToast } from './components/TimedAudioAdToast';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Film } from 'lucide-react';
 import { getStoryAdMarkers, MIDROLL_GLOBAL_COOLDOWN_MS } from './utils/adMarkers';
 import {
   fetchSupabaseStories,
@@ -1876,7 +1877,52 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'messenger' && (
+        {/* Admin YouTube-Ready Video Export Live Rendering Modal */}
+      {user.isAdmin && exportingStoryId && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+          <div className="max-w-md w-full bg-[#160a0f] border border-amber-500/50 rounded-3xl p-6 shadow-2xl space-y-4 text-center">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-950/70 animate-pulse">
+              <Film className="w-7 h-7 text-white" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-extrabold text-zinc-100">
+                YouTube Video Export (1280x720)
+              </h2>
+              <p className="text-xs text-amber-300/90 font-mono">
+                {exportStatusText || 'Nagre-render ng 16:9 video frame at audio track...'}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono text-zinc-400 px-1">
+                <span>Progress</span>
+                <span className="tabular-nums font-bold text-amber-300">{exportPercent}%</span>
+              </div>
+              <div className="w-full h-2 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
+                <div
+                  className="h-full bg-gradient-to-r from-rose-600 via-rose-500 to-amber-400 transition-[width] duration-150"
+                  style={{ width: `${exportPercent}%` }}
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              Huwag isara ang tab na ito habang ginagawa ang video para mabilis at perpektong mai-render ang mga frames.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  exportAbortRef.current?.abort();
+                } catch {}
+              }}
+              className="w-full min-h-[44px] px-4 py-2.5 bg-zinc-900 hover:bg-rose-600/20 border border-zinc-700 text-zinc-300 hover:text-rose-200 rounded-xl text-xs font-bold transition-colors"
+            >
+              Cancel Video Export
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'messenger' && (
           <DirectMessengerView
             currentUser={user}
             usersList={usersList}
