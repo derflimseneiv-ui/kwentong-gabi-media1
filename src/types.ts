@@ -5,6 +5,7 @@ export interface UserProfile {
   name: string;
   email?: string;
   avatar: string;
+  backgroundUrl?: string;
   credits: number;
   earnings: number;
   isCreator: boolean;

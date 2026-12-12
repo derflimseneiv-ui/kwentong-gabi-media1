@@ -25,7 +25,7 @@ export const FooterView: React.FC<FooterViewProps> = ({ onOpenPromoDemo }) => {
 
   return (
     <>
-      <footer className="w-full bg-zinc-950 border-t border-zinc-900 py-8 px-4 text-center text-xs text-zinc-500 pb-24 space-y-4">
+      <footer className="w-full bg-zinc-950 border-t border-zinc-900 py-8 px-4 text-center text-xs text-zinc-500 pb-32 space-y-4">
         <div className="max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-rose-600 flex items-center justify-center text-white font-bold text-xs">

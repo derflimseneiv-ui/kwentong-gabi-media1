@@ -89,7 +89,38 @@ const FOLLOWS_STORAGE_KEY = 'kwentong_gabi_follows_v1';
 const COMMENTS_STORAGE_KEY = 'kwentong_gabi_comments_v1';
 const ALGO_PROFILE_STORAGE_KEY = 'kwentong_gabi_algo_profile_v1';
 const PENDING_SYNC_STORIES_KEY = 'kwentong_gabi_pending_stories_v1';
+const PROFILE_BACKGROUNDS_STORAGE_KEY = 'kwentong_gabi_profile_bg_v1';
 const VALID_TABS = new Set(['feed', 'mature', 'messenger', 'wallet', 'post', 'profile', 'admin']);
+
+function loadSavedProfileBackground(userId: string): string | undefined {
+  const raw = safeGetItem(PROFILE_BACKGROUNDS_STORAGE_KEY);
+  if (!raw) return undefined;
+  try {
+    const map = JSON.parse(raw) as Record<string, string>;
+    return typeof map?.[userId] === 'string' && map[userId] ? map[userId] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function saveProfileBackground(userId: string, bgUrl?: string): void {
+  let map: Record<string, string> = {};
+  const raw = safeGetItem(PROFILE_BACKGROUNDS_STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') map = parsed;
+    } catch {
+      map = {};
+    }
+  }
+  if (bgUrl && bgUrl.trim()) {
+    map[userId] = bgUrl.trim();
+  } else {
+    delete map[userId];
+  }
+  safeSetItem(PROFILE_BACKGROUNDS_STORAGE_KEY, JSON.stringify(map));
+}
 
 function resolveSafeTab(tab: string, isAdmin: boolean): string {
   if (!VALID_TABS.has(tab)) return 'feed';
@@ -107,16 +138,23 @@ export default function App() {
           return {
             ...INITIAL_USER,
             ...parsed,
+            backgroundUrl: parsed.backgroundUrl || loadSavedProfileBackground(parsed.id),
             credits: parsed.credits ?? (parsed.isAdmin ? 9999 : 0),
             earnings: parsed.earnings ?? 0,
             unlockedStoryIds: parsed.unlockedStoryIds || ['story_01'],
           };
         }
       } catch (e) {
-        return INITIAL_USER;
+        return {
+          ...INITIAL_USER,
+          backgroundUrl: loadSavedProfileBackground(INITIAL_USER.id),
+        };
       }
     }
-    return INITIAL_USER;
+    return {
+      ...INITIAL_USER,
+      backgroundUrl: loadSavedProfileBackground(INITIAL_USER.id),
+    };
   });
 
   useEffect(() => {
@@ -249,6 +287,10 @@ export default function App() {
             setUser((prev) => ({
               ...prev,
               ...cloudMe,
+              backgroundUrl:
+                cloudMe.backgroundUrl ||
+                loadSavedProfileBackground(user.id) ||
+                prev.backgroundUrl,
               credits: cloudMe.credits,
               isCreator: cloudMe.isCreator,
               creatorStatus: cloudMe.creatorStatus,
@@ -1568,6 +1610,56 @@ export default function App() {
     }
   };
 
+  const handleUpdateProfileMedia = async (updates: {
+    avatar: string;
+    backgroundUrl?: string;
+  }): Promise<boolean> => {
+    const safeAvatar = sanitizeMediaUrl(updates.avatar, 'image') || user.avatar;
+    const rawBg = (updates.backgroundUrl || '').trim();
+    const safeBg = rawBg ? sanitizeMediaUrl(rawBg, 'image') : undefined;
+
+    if (rawBg && !safeBg) {
+      showToast('Hindi balido ang background image URL o format.', 4500, 'error');
+      return false;
+    }
+
+    const updatedUser: UserProfile = {
+      ...user,
+      avatar: safeAvatar,
+      backgroundUrl: safeBg,
+    };
+
+    saveProfileBackground(user.id, safeBg);
+    setUser(updatedUser);
+    setUsersList((prev) => {
+      const idx = prev.findIndex((u) => u.id === user.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], avatar: safeAvatar, backgroundUrl: safeBg };
+        return next;
+      }
+      return prev;
+    });
+    setStories((prev) =>
+      prev.map((s) => (s.creatorId === user.id ? { ...s, creatorAvatar: safeAvatar } : s))
+    );
+
+    if (user.id !== 'guest_listener') {
+      const syncRes = await upsertSupabaseProfile(updatedUser);
+      if (!syncRes.success) {
+        showToast(
+          `Na-save locally ang profile, pero may babala sa cloud sync: ${syncRes.error || ''}`,
+          6000,
+          'error'
+        );
+        return true;
+      }
+    }
+
+    showToast('Na-update na ang iyong Profile Avatar at Background!');
+    return true;
+  };
+
   const unreadApprovalsCount =
     creditRequests.filter((r) => r.status === 'pending' || r.status === 'Waiting Approval').length +
     payoutRequests.filter((p) => p.status === 'Pending').length;
@@ -1592,7 +1684,7 @@ export default function App() {
         onFocusSearch={handleFocusSearch}
       />
 
-      <main className="flex-1 pb-24">
+      <main className="flex-1 pb-32">
         <ErrorBoundary key={activeTab} onRecoverToFeed={recoverToFeed}>
         {activeTab === 'feed' && (
           <FeedView
@@ -1733,6 +1825,7 @@ export default function App() {
             }}
             onRefresh={() => syncWithSupabase(true)}
             isSyncing={isSyncing}
+            onUpdateProfileMedia={handleUpdateProfileMedia}
           />
         )}
 
@@ -1967,7 +2060,12 @@ export default function App() {
         }}
         onLogin={(loggedInUser) => {
           const { passwordHash: _ph, passwordSalt: _ps, ...cleanUser } = loggedInUser;
-          setUser(cleanUser);
+          const mergedCleanUser: UserProfile = {
+            ...cleanUser,
+            backgroundUrl:
+              cleanUser.backgroundUrl || loadSavedProfileBackground(cleanUser.id),
+          };
+          setUser(mergedCleanUser);
           setUsersList((prev) => {
             const filtered = cleanUser.isAdmin
               ? prev.filter(

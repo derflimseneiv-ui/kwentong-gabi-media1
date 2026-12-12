@@ -165,7 +165,7 @@ export const TimedAudioAdToast: React.FC<TimedAudioAdToastProps> = ({
   return (
     <aside
       aria-label="Timed Audio Sponsor Card"
-      className="fixed z-30 bottom-20 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-20 sm:w-[360px] transition-all duration-300 animate-fade-in"
+      className="fixed z-30 bottom-28 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-28 sm:w-[360px] transition-all duration-300 animate-fade-in"
     >
       <div className="bg-zinc-950/95 backdrop-blur-xl border border-amber-500/40 rounded-2xl shadow-2xl shadow-black/90 p-3 space-y-2.5 overflow-hidden">
         <div className="flex items-center justify-between gap-2">

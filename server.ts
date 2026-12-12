@@ -633,6 +633,17 @@ async function startServer() {
         return;
       }
 
+      if (typeof p.backgroundUrl === 'string') {
+        try {
+          await client
+            .from('profiles')
+            .update({ background_url: p.backgroundUrl.trim() || null })
+            .eq('id', payload.id);
+        } catch {
+          // Ignore if background_url column is not present in profiles table
+        }
+      }
+
       res.json({ success: true, profile: sanitizeProfileRow(data) });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to upsert profile.' });

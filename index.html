@@ -5,12 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>KwentongGabi - Pinoy Late-Night Audio Stories & Voice Confessions</title>
     <meta name="description" content="Immerse in haunting midnight horror, heartfelt confessions, and late-night romance audio stories from Filipino creators." />
-    <meta name="theme-color" content="#09090b" />
+    <meta name="theme-color" content="#0d070a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="KwentongGabi" />
-    <link rel="apple-touch-icon" href="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=180&h=180&fit=crop" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:title" content="KwentongGabi - Pinoy Late-Night Audio Stories" />
     <meta property="og:description" content="Pinoy Late-Night Audio Stories & Voice Confessions" />
     <meta property="og:type" content="website" />
@@ -38,8 +42,8 @@
       };
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch((err) => {
-            console.log('Monetag service worker registration failed:', err);
+          navigator.serviceWorker.register('/sw.js', { scope: '/sw-monetag/' }).catch((err) => {
+            console.log('Monetag service worker registration skipped:', err);
           });
         });
       }

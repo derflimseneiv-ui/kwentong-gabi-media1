@@ -13,41 +13,58 @@ export default defineConfig(() => {
       VitePWA({
         filename: 'pwa-sw.js',
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
-        manifest: {
-          id: '/',
-          name: 'KwentongGabi - Pinoy Audio Stories',
-          short_name: 'KwentongGabi',
-          description: 'Pinoy Late-Night Audio Stories & Voice Confessions',
-          theme_color: '#09090b',
-          background_color: '#09090b',
-          display: 'standalone',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=192&h=192&fit=crop',
-              sizes: '192x192',
-              type: 'image/jpeg',
-              purpose: 'any',
-            },
-            {
-              src: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=512&h=512&fit=crop',
-              sizes: '512x512',
-              type: 'image/jpeg',
-              purpose: 'any',
-            },
-          ],
-        },
+        injectRegister: false,
+        manifest: false,
+        includeAssets: [
+          'favicon.ico',
+          'apple-touch-icon.png',
+          'icon.svg',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'manifest.json',
+        ],
         workbox: {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          navigateFallbackDenylist: [/^\/api\//, /^\/sw\.js$/],
+          navigateFallback: null,
+          globPatterns: ['**/*.{js,css,ico,png,svg,woff,woff2}'],
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'google-fonts-cache',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'gstatic-fonts-cache',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
         },
         devOptions: {
           enabled: true,
           type: 'module',
+          navigateFallbackAllowlist: [],
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

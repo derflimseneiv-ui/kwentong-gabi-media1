@@ -199,6 +199,7 @@ export async function fetchSupabaseProfiles(): Promise<UserProfile[]> {
           avatar:
             row.avatar ||
             'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+          backgroundUrl: row.background_url || undefined,
           credits: row.credits ?? 0,
           earnings: row.earnings ?? 0,
           isCreator: !!row.is_creator,
@@ -234,6 +235,7 @@ export async function fetchSupabaseProfiles(): Promise<UserProfile[]> {
       avatar:
         row.avatar ||
         'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      backgroundUrl: row.background_url || undefined,
       credits: row.credits ?? 0,
       earnings: row.earnings ?? 0,
       isCreator: !!row.is_creator,
@@ -254,11 +256,41 @@ export async function fetchSupabaseProfiles(): Promise<UserProfile[]> {
 export async function upsertSupabaseProfile(profile: UserProfile): Promise<{ success: boolean; error?: string }> {
   if (profile.id === 'guest_listener') return { success: true };
 
+  let persistedAvatar = profile.avatar;
+  if (persistedAvatar?.startsWith('data:image/')) {
+    const uploadedAvatar = await uploadDataUrlToStorage(
+      'kwentonggabi-covers',
+      `avatar_${profile.id}`,
+      persistedAvatar
+    );
+    if (uploadedAvatar.url) {
+      persistedAvatar = uploadedAvatar.url;
+    }
+  }
+
+  let persistedBg = profile.backgroundUrl;
+  if (persistedBg?.startsWith('data:image/')) {
+    const uploadedBg = await uploadDataUrlToStorage(
+      'kwentonggabi-covers',
+      `bg_${profile.id}`,
+      persistedBg
+    );
+    if (uploadedBg.url) {
+      persistedBg = uploadedBg.url;
+    }
+  }
+
+  const profilePayload: UserProfile = {
+    ...profile,
+    avatar: persistedAvatar,
+    backgroundUrl: persistedBg,
+  };
+
   try {
     const apiRes = await fetch('/api/supabase/profiles', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(profile),
+      body: JSON.stringify(profilePayload),
     });
     if (apiRes.status !== 503) {
       const json = await apiRes.json().catch(() => ({}));
@@ -279,14 +311,14 @@ export async function upsertSupabaseProfile(profile: UserProfile): Promise<{ suc
   try {
     const { error } = await client.from('profiles').upsert(
       {
-        id: profile.id,
-        name: profile.name,
-        email: profile.email || null,
-        avatar: profile.avatar,
-        referral_code: profile.referralCode,
-        unlocked_story_ids: profile.unlockedStoryIds || ['story_01'],
-        password_hash: profile.passwordHash || null,
-        password_salt: profile.passwordSalt || null,
+        id: profilePayload.id,
+        name: profilePayload.name,
+        email: profilePayload.email || null,
+        avatar: profilePayload.avatar,
+        referral_code: profilePayload.referralCode,
+        unlocked_story_ids: profilePayload.unlockedStoryIds || ['story_01'],
+        password_hash: profilePayload.passwordHash || null,
+        password_salt: profilePayload.passwordSalt || null,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'id' }
