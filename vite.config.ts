@@ -23,6 +23,8 @@ export default defineConfig(() => {
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
           'manifest.json',
+          'robots.txt',
+          'sitemap.xml',
         ],
         workbox: {
           cleanupOutdatedCaches: true,

@@ -384,6 +384,82 @@ async function startServer() {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '4mb' }));
 
+  const CANONICAL_SITE_URL = 'https://kwentonggabi.flimzkiecreator.com';
+
+  app.get('/robots.txt', (_req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(`User-agent: *\nAllow: /\nSitemap: ${CANONICAL_SITE_URL}/sitemap.xml\n`);
+  });
+
+  app.get('/sitemap.xml', async (_req: Request, res: Response) => {
+    const urls: { loc: string; lastmod?: string; changefreq: string; priority: string }[] = [
+      {
+        loc: `${CANONICAL_SITE_URL}/`,
+        lastmod: new Date().toISOString().split('T')[0],
+        changefreq: 'daily',
+        priority: '1.0',
+      },
+    ];
+
+    try {
+      const client = getSupabasePublicReadClient();
+      if (client) {
+        const { data: storyRows } = await client
+          .from('stories')
+          .select('id, created_at, is_mature, category, is_hidden')
+          .order('created_at', { ascending: false })
+          .limit(200);
+
+        const rows = Array.isArray(storyRows) ? storyRows : [];
+        for (const row of rows) {
+          const isMatureOrHidden =
+            Boolean(row?.is_mature) ||
+            String(row?.category || '').trim().toLowerCase() === 'mature' ||
+            Boolean(row?.is_hidden);
+          const id = String(row?.id || '').trim();
+          if (!id || isMatureOrHidden) continue;
+
+          const createdDate = row?.created_at ? new Date(row.created_at) : null;
+          const lastmod =
+            createdDate && !Number.isNaN(createdDate.getTime())
+              ? createdDate.toISOString().split('T')[0]
+              : undefined;
+
+          urls.push({
+            loc: `${CANONICAL_SITE_URL}/share/${encodeURIComponent(id)}`,
+            lastmod,
+            changefreq: 'weekly',
+            priority: '0.8',
+          });
+        }
+      }
+    } catch {
+      // Serve base sitemap cleanly even if database query fails
+    }
+
+    const escapeXml = (val: string) =>
+      val
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+
+    const xmlEntries = urls
+      .map((entry) => {
+        const lastmodTag = entry.lastmod ? `\n    <lastmod>${escapeXml(entry.lastmod)}</lastmod>` : '';
+        return `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>${lastmodTag}\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`;
+      })
+      .join('\n');
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlEntries}\n</urlset>\n`
+    );
+  });
+
   app.get('/og-default.jpg', (_req: Request, res: Response) => {
     const candidates = [
       path.resolve(__dirname, 'public', 'og-default.jpg'),
