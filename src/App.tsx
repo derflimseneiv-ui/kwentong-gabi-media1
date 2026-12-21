@@ -544,6 +544,18 @@ export default function App() {
   useEffect(() => {
     syncWithSupabase();
   }, [activeTab, syncWithSupabase]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const isRestrictedTab = activeTab === 'mature' || activeTab === 'admin';
+    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.content = isRestrictedTab ? 'noindex, nofollow' : 'index, follow';
+  }, [activeTab]);
   const [currentStory, setCurrentStory] = useState<AudioStory | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackTime, setPlaybackTime] = useState<number>(0);

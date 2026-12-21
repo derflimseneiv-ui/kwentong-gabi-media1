@@ -599,7 +599,7 @@ export async function exportStoryAsVideo({
 
       ctx.fillStyle = '#a1a1aa';
       ctx.textAlign = 'right';
-      ctx.fillText('kwentong-gabi-media1.onrender.com', W - 96, 610);
+      ctx.fillText('kwentonggabi.flimzkiecreator.com', W - 96, 610);
       ctx.textAlign = 'left';
     };
 

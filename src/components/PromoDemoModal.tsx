@@ -8,12 +8,12 @@ interface PromoDemoModalProps {
 
 export const PromoDemoModal: React.FC<PromoDemoModalProps> = ({ isOpen, onClose }) => {
   const [copied, setCopied] = useState(false);
-  const renderUrl = 'https://kwentong-gabi-media1.onrender.com';
+  const siteUrl = 'https://kwentonggabi.flimzkiecreator.com';
 
   if (!isOpen) return null;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(renderUrl);
+    navigator.clipboard.writeText(siteUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -37,7 +37,7 @@ export const PromoDemoModal: React.FC<PromoDemoModalProps> = ({ isOpen, onClose 
             Pinoy Late-Night Audio Stories & Voice Confessions
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
-            Damhin ang takot, pag-ibig, at mga lihim sa ilalim ng buwan. Na-deploy na sa Render at handa nang pakinggan ng buong Pilipinas!
+            Damhin ang takot, pag-ibig, at mga lihim sa ilalim ng buwan. Live na sa opisyal na KwentongGabi subdomain at handa nang pakinggan ng buong Pilipinas!
           </p>
         </div>
 
@@ -48,14 +48,14 @@ export const PromoDemoModal: React.FC<PromoDemoModalProps> = ({ isOpen, onClose 
               <Share2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-bold text-zinc-200">Live Render Link:</div>
+              <div className="text-xs font-bold text-zinc-200">Official Subdomain Link:</div>
               <a
-                href={renderUrl}
+                href={siteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs font-mono text-rose-400 hover:underline flex items-center gap-1"
               >
-                {renderUrl} <ExternalLink className="w-3 h-3" />
+                {siteUrl} <ExternalLink className="w-3 h-3" />
               </a>
             </div>
           </div>
@@ -64,7 +64,7 @@ export const PromoDemoModal: React.FC<PromoDemoModalProps> = ({ isOpen, onClose 
             className="w-full sm:w-auto px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-all"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            {copied ? 'Kopya na ang Link!' : 'Kopyahin ang Render Link'}
+            {copied ? 'Kopya na ang Link!' : 'Kopyahin ang Link'}
           </button>
         </div>
 
@@ -116,12 +116,12 @@ export const PromoDemoModal: React.FC<PromoDemoModalProps> = ({ isOpen, onClose 
             Isara ang Demo
           </button>
           <a
-            href={renderUrl}
+            href={siteUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="px-6 py-2.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-rose-950/50 flex items-center gap-2 transition-all"
           >
-            <span>Subukan sa Render</span>
+            <span>Buksan ang Site</span>
             <ExternalLink className="w-4 h-4" />
           </a>
         </div>

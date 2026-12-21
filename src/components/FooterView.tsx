@@ -10,7 +10,7 @@ export const FooterView: React.FC<FooterViewProps> = ({ onOpenPromoDemo }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [initialPolicy, setInitialPolicy] = useState<'privacy' | 'terms' | 'monetization' | 'ads'>('privacy');
   const [copied, setCopied] = useState(false);
-  const renderUrl = 'https://kwentong-gabi-media1.onrender.com';
+  const siteUrl = 'https://kwentonggabi.flimzkiecreator.com';
 
   useEffect(() => {
     const closeOverlays = () => setModalOpen(false);
@@ -31,7 +31,7 @@ export const FooterView: React.FC<FooterViewProps> = ({ onOpenPromoDemo }) => {
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(renderUrl);
+    navigator.clipboard.writeText(siteUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -46,27 +46,27 @@ export const FooterView: React.FC<FooterViewProps> = ({ onOpenPromoDemo }) => {
             </div>
             <span className="font-bold text-zinc-300">KwentongGabi Audio</span>
             <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              Render Deployed
+              Official Live Site
             </span>
           </div>
 
-          {/* Render Shareable Link Box */}
+          {/* Official Subdomain Shareable Link Box */}
           <div className="flex items-center gap-2 bg-zinc-900 px-3 py-2 rounded-xl border border-zinc-800">
-            <span className="text-[11px] font-mono text-rose-400 truncate max-w-[200px] sm:max-w-[260px]">{renderUrl}</span>
+            <span className="text-[11px] font-mono text-rose-400 truncate max-w-[200px] sm:max-w-[260px]">{siteUrl}</span>
             <button
               onClick={handleCopy}
               className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors shrink-0"
-              title="Kopyahin ang Render Link"
+              title="Kopyahin ang Official Link"
             >
               {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
               {copied ? 'Copied' : 'Copy'}
             </button>
             <a
-              href={renderUrl}
+              href={siteUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="p-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg transition-colors shrink-0"
-              title="Buksan sa Render"
+              title="Buksan ang Official Site"
             >
               <ExternalLink className="w-3.5 h-3.5 text-rose-400" />
             </a>

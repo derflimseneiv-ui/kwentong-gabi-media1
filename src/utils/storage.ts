@@ -26,9 +26,10 @@ export function safeRemoveItem(key: string): void {
   }
 }
 
+export const CANONICAL_APP_URL = 'https://kwentonggabi.flimzkiecreator.com';
+
 export function getPublicShareBaseUrl(): string {
-  if (typeof window === 'undefined') return 'https://kwentong-gabi-media1.onrender.com';
-  return window.location.origin.replace('ais-dev-', 'ais-pre-');
+  return CANONICAL_APP_URL;
 }
 
 export function buildStoryShareUrl(storyId?: string): string {

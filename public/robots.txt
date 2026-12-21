@@ -1,3 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /mature
+Disallow: /vault
+Disallow: /api/
 Sitemap: https://kwentonggabi.flimzkiecreator.com/sitemap.xml

@@ -224,12 +224,21 @@ function isServerAdminIdentity(value?: string | null): boolean {
   return lower.includes('derfflim') || lower.includes('derflim') || lower.includes('flimzkie');
 }
 
+const CANONICAL_SITE_URL = 'https://kwentonggabi.flimzkiecreator.com';
+
 function resolveRequestOrigin(req: Request): string {
   const configured = (process.env.APP_URL || process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
   if (configured) return configured;
   const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
-  const host = req.get('host') || 'kwentong-gabi-media1.onrender.com';
+  const host = req.get('host') || 'kwentonggabi.flimzkiecreator.com';
   return `${protoHeader || 'https'}://${host}`;
+}
+
+function resolveCanonicalOrigin(): string {
+  const configured = (process.env.APP_URL || process.env.PUBLIC_APP_URL || CANONICAL_SITE_URL)
+    .trim()
+    .replace(/\/+$/, '');
+  return configured || CANONICAL_SITE_URL;
 }
 
 interface DynamicOgMeta {
@@ -238,10 +247,11 @@ interface DynamicOgMeta {
   url: string;
   image: string;
   type: string;
+  noIndex?: boolean;
 }
 
 async function resolveDynamicOgMeta(req: Request, storyId: string): Promise<DynamicOgMeta> {
-  const origin = resolveRequestOrigin(req);
+  const origin = resolveCanonicalOrigin();
   const safeFallbackImage = `${origin}/og-default.jpg`;
   const canonicalPath = req.path.startsWith('/share/')
     ? `/share/${encodeURIComponent(storyId)}`
@@ -255,6 +265,7 @@ async function resolveDynamicOgMeta(req: Request, storyId: string): Promise<Dyna
     url: ogUrl,
     image: safeFallbackImage,
     type: 'website',
+    noIndex: false,
   };
 
   const cleanId = storyId.trim();
@@ -306,6 +317,7 @@ async function resolveDynamicOgMeta(req: Request, storyId: string): Promise<Dyna
         url: ogUrl,
         image: safeFallbackImage,
         type: 'website',
+        noIndex: true,
       };
     }
 
@@ -376,6 +388,9 @@ function injectDynamicOgMeta(html: string, meta: DynamicOgMeta): string {
   out = upsertMetaTag(out, 'name', 'twitter:title', t);
   out = upsertMetaTag(out, 'name', 'twitter:description', d);
   out = upsertMetaTag(out, 'name', 'twitter:image', img);
+  if (meta.noIndex) {
+    out = upsertMetaTag(out, 'name', 'robots', 'noindex, nofollow');
+  }
   return out;
 }
 
@@ -384,12 +399,28 @@ async function startServer() {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '4mb' }));
 
-  const CANONICAL_SITE_URL = 'https://kwentonggabi.flimzkiecreator.com';
+  app.use((req: Request, res: Response, next) => {
+    const lowerPath = req.path.toLowerCase();
+    const tabParam = String(req.query?.tab || '').trim().toLowerCase();
+    if (
+      lowerPath.startsWith('/admin') ||
+      lowerPath.startsWith('/mature') ||
+      lowerPath.startsWith('/vault') ||
+      lowerPath.startsWith('/api/') ||
+      tabParam === 'admin' ||
+      tabParam === 'mature'
+    ) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+    next();
+  });
 
   app.get('/robots.txt', (_req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.send(`User-agent: *\nAllow: /\nSitemap: ${CANONICAL_SITE_URL}/sitemap.xml\n`);
+    res.send(
+      `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /mature\nDisallow: /vault\nDisallow: /api/\nSitemap: ${CANONICAL_SITE_URL}/sitemap.xml\n`
+    );
   });
 
   app.get('/sitemap.xml', async (_req: Request, res: Response) => {
@@ -1621,6 +1652,9 @@ export class ErrorOverlay extends HTMLElement {}
         let html = fs.readFileSync(templatePath, 'utf-8');
         html = await vite.transformIndexHtml(req.originalUrl, html);
         const meta = await resolveDynamicOgMeta(req, storyId);
+        if (meta.noIndex) {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
         html = injectDynamicOgMeta(html, meta);
         res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);
       } catch (err) {
@@ -1640,13 +1674,28 @@ export class ErrorOverlay extends HTMLElement {}
         return;
       }
       const storyId = String(req.params.storyId || req.query.story || '').trim();
-      if (!storyId) {
+      const lowerPath = req.path.toLowerCase();
+      const tabParam = String(req.query?.tab || '').trim().toLowerCase();
+      const isRestrictedPath =
+        lowerPath.startsWith('/admin') ||
+        lowerPath.startsWith('/mature') ||
+        lowerPath.startsWith('/vault') ||
+        tabParam === 'admin' ||
+        tabParam === 'mature';
+
+      if (!storyId && !isRestrictedPath) {
         res.sendFile(indexPath);
         return;
       }
       try {
         const rawHtml = fs.readFileSync(indexPath, 'utf-8');
         const meta = await resolveDynamicOgMeta(req, storyId);
+        if (isRestrictedPath) {
+          meta.noIndex = true;
+        }
+        if (meta.noIndex) {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
         const finalHtml = injectDynamicOgMeta(rawHtml, meta);
         res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
       } catch {
