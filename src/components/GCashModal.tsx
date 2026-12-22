@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Copy, Check, Send, X, Coins, Sparkles, AlertCircle, Upload } from 'lucide-react';
+import { ShieldCheck, Check, Send, X, Coins, Sparkles, AlertCircle, Upload } from 'lucide-react';
 
 interface GCashModalProps {
   isOpen: boolean;
@@ -27,7 +27,6 @@ export const GCashModal: React.FC<GCashModalProps> = ({
   const [receiptUrl, setReceiptUrl] = useState('');
   const [isProcessingReceipt, setIsProcessingReceipt] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState(false);
 
@@ -41,15 +40,6 @@ export const GCashModal: React.FC<GCashModalProps> = ({
   }, [isOpen, initialType]);
 
   if (!isOpen) return null;
-
-  const GCASH_NUMBER = '09281814822';
-  const GCASH_NAME = 'KWENTONG GABI AUDIO';
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(GCASH_NUMBER);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
 
   const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -103,12 +93,12 @@ export const GCashModal: React.FC<GCashModalProps> = ({
     const cleanRef = refNumber.replace(/[\s-]/g, '');
 
     if (!cleanSender) {
-      setErrorMsg('Paki-lagay ang iyong totoong Pangalan sa GCash.');
+      setErrorMsg('Paki-lagay ang iyong pangalan ng nagpadala (Sender Name).');
       return;
     }
 
     if (!/^\d{9,15}$/.test(cleanRef)) {
-      setErrorMsg('Ilagay ang totoong GCash Reference Number (9–15 digits).');
+      setErrorMsg('Ilagay ang totoong Merchant Checkout Reference Number (9–15 digits).');
       return;
     }
 
@@ -154,8 +144,8 @@ export const GCashModal: React.FC<GCashModalProps> = ({
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-zinc-100">GCash Secure Payment</h2>
-            <p className="text-xs text-zinc-400">1 Credit = ₱1.00 • Mapupunta sa wallet kapag na-approve ng Admin</p>
+            <h2 className="text-xl font-bold text-zinc-100">Web Credit Top-Up • Merchant Checkout</h2>
+            <p className="text-xs text-zinc-400">1 Credit = ₱1.00 • Flimzkie Computer Programming Services • Manual scheduled review</p>
           </div>
         </div>
 
@@ -206,27 +196,16 @@ export const GCashModal: React.FC<GCashModalProps> = ({
                     : 'bg-zinc-800/60 border-zinc-700 text-zinc-400 hover:bg-zinc-800'
                 }`}
               >
-                <Sparkles className="w-4 h-4" /> ₱100 Creator Pass
+                <Sparkles className="w-4 h-4" /> Creator Upgrade Pass (₱100)
               </button>
             </div>
 
-            {/* GCash Transfer Box */}
-            <div className="p-4 bg-blue-950/30 border border-blue-500/30 rounded-xl space-y-3">
-              <div className="text-xs font-medium text-blue-300 uppercase tracking-wider">Magpadala sa GCash Number na ito:</div>
-              <div className="flex items-center justify-between bg-zinc-950 px-4 py-3 rounded-xl border border-blue-500/20">
-                <div>
-                  <div className="text-lg font-mono font-bold text-zinc-100 tracking-wider">{GCASH_NUMBER}</div>
-                  <div className="text-xs text-zinc-400">{GCASH_NAME}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
-                >
-                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? 'Kopya na!' : 'Kopyahin'}
-                </button>
-              </div>
+            {/* Merchant Checkout Notice */}
+            <div className="p-4 bg-blue-950/30 border border-blue-500/30 rounded-xl space-y-1.5">
+              <div className="text-xs font-semibold text-blue-300 uppercase tracking-wider">Merchant Checkout Verification</div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Isumite ang iyong pangalan, merchant checkout reference number, at opsyonal na screenshot ng resibo. Lahat ng web credit top-up at Creator Upgrade Pass requests ay dumadaan sa manual scheduled review bago pumasok sa iyong account.
+              </p>
             </div>
 
             {/* Amount picker (if topup) */}
@@ -257,14 +236,14 @@ export const GCashModal: React.FC<GCashModalProps> = ({
 
             {requestType === 'creator_pass' && (
               <div className="p-3 bg-amber-950/30 border border-amber-500/30 rounded-xl text-xs text-amber-300">
-                ✨ Ang Creator Pass (₱100) ay nagbibigay-daan sa iyo na mag-upload ng iyong sariling audio stories at kumita mula sa 50/50 Creator Revenue Split! (Maaari ring mag-unlock sa pamamagitan ng 25 referrals).
+                Ang Creator Upgrade Pass (₱100) ay nagbibigay-daan sa iyo na mag-upload ng sariling audio stories at kumita mula sa 70/30 revenue share (manual scheduled review). Maaari ring mag-unlock sa pamamagitan ng 25 referrals.
               </div>
             )}
 
             {/* Form Inputs */}
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Pangalan sa GCash (Sender Name)</label>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">Pangalan ng Nagpadala (Sender Name)</label>
                 <input
                   type="text"
                   required
@@ -276,7 +255,7 @@ export const GCashModal: React.FC<GCashModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Totoong GCash Reference Number (9–15 digits)</label>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">Merchant Checkout Reference Number (9–15 digits)</label>
                 <input
                   type="text"
                   required
@@ -289,7 +268,7 @@ export const GCashModal: React.FC<GCashModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  GCash Receipt Screenshot (Opsyonal)
+                  Payment Receipt Screenshot (Opsyonal)
                 </label>
                 <div className="flex items-center gap-2">
                   <label className="flex-1 py-2.5 px-3 bg-zinc-950 hover:bg-zinc-800 border border-dashed border-zinc-700 hover:border-blue-500/50 rounded-xl text-zinc-300 text-xs font-medium cursor-pointer flex items-center justify-center gap-2 transition-colors">

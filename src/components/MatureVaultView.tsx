@@ -132,17 +132,17 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
 
         <div className="space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-500/10 border border-rose-500/30 rounded-full text-rose-400 text-xs font-semibold">
-            <Flame className="w-3.5 h-3.5" /> 18+ Age-Gated Mature Vault
+            <Flame className="w-3.5 h-3.5" /> Featured Audio Collection
           </div>
-          <h2 className="text-2xl md:text-3xl font-black text-zinc-100">Bawal sa Bata • Mature Audio Vault</h2>
+          <h2 className="text-2xl md:text-3xl font-black text-zinc-100">Mga Espesyal na Kwento • Late-Night Picks</h2>
           <p className="text-xs md:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
-            Ang seksyong ito ay naglalaman ng mga sensitibong kwento, maiinit na voice confessions, at mature adult audio stories. Kinakailangan na ikaw ay labing-walong (18) taong gulang pataas.
+            Ang seksyong ito ay naglalaman ng mga piling late-night drama, voice confessions, at espesyal na audio stories para sa mga tagapakinig ng KwentongGabi.
           </p>
         </div>
 
         <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md mx-auto space-y-4 text-left">
           <div className="text-xs text-zinc-300 font-medium flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-rose-500" /> Kumpirmahin na ikaw ay 18+ na.
+            <CheckCircle2 className="w-4 h-4 text-rose-500" /> Handa ka na bang makinig sa Featured Collection?
           </div>
           <button
             onClick={() => {
@@ -157,7 +157,7 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
             }}
             className="w-full py-3.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-bold text-sm rounded-xl shadow-xl shadow-rose-950/60 transition-all flex items-center justify-center gap-2"
           >
-            Oo, 18+ Na Ako (Pumasok sa Vault)
+            Buksan ang Featured Collection
           </button>
         </div>
       </div>
@@ -166,16 +166,16 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 pb-24 space-y-8 animate-fade-in">
-      {/* Vault Header */}
+      {/* Featured Collection Header */}
       <div className="p-6 md:p-8 bg-gradient-to-r from-rose-950/80 via-zinc-900 to-zinc-950 border border-rose-500/30 rounded-3xl shadow-2xl relative overflow-hidden">
         <div className="absolute right-0 top-0 w-64 h-64 bg-rose-600/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-rose-500/20 border border-rose-500/40 rounded-full text-rose-300 text-xs font-bold">
-            <Flame className="w-3.5 h-3.5" /> 18+ Verified Vault Access
+            <Flame className="w-3.5 h-3.5" /> Featured Collection
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-zinc-100">Mature Voice Confessions & Late-Night Vault</h1>
+          <h1 className="text-2xl md:text-3xl font-black text-zinc-100">Featured Voice Confessions & Late-Night Picks</h1>
           <p className="text-xs md:text-sm text-zinc-400">
-            Eksklusibong koleksyon ng mga matatapang at maiinit na kwento mula sa mga tagapakinig ng KwentongGabi.
+            Eksklusibong koleksyon ng mga piling drama at voice confessions mula sa mga tagapakinig ng KwentongGabi.
           </p>
         </div>
       </div>
@@ -186,7 +186,7 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
           <Search className="absolute left-4 w-4 h-4 text-amber-400/80 pointer-events-none" />
           <input
             type="text"
-            placeholder="Hanapin sa 18+ Vault (pamagat, creator, o caption)..."
+            placeholder="Hanapin sa Featured (pamagat, creator, o caption)..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-11 pr-11 py-3 bg-[#150a0f] border border-[#3a1d26] rounded-2xl text-zinc-100 placeholder:text-zinc-500 text-sm focus:outline-none focus:border-amber-400 shadow-inner"
@@ -279,20 +279,20 @@ export const MatureVaultView: React.FC<MatureVaultViewProps> = ({
         </div>
       </div>
 
-      {/* Mature Stories Grid */}
+      {/* Featured Stories Grid */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
-            <Flame className="w-5 h-5 text-rose-500" /> Mga Kwento sa Vault
+            <Flame className="w-5 h-5 text-rose-500" /> Mga Featured na Kwento
           </h2>
-          <span className="text-xs text-rose-400 font-mono">{rankedMatureStories.length} mature stories</span>
+          <span className="text-xs text-rose-400 font-mono">{rankedMatureStories.length} featured stories</span>
         </div>
 
         {rankedMatureStories.length === 0 ? (
           <div className="p-8 bg-[#150a0f]/80 border border-[#3a1d26] rounded-3xl text-center space-y-3">
             <p className="text-sm font-bold text-zinc-200">
               {searchTerm.trim()
-                ? `Walang nahanap sa 18+ Vault para sa "${searchTerm.trim()}".`
+                ? `Walang nahanap sa Featured Collection para sa "${searchTerm.trim()}".`
                 : 'Wala pang kwento sa kategoryang ito.'}
             </p>
             {searchTerm.trim() && (

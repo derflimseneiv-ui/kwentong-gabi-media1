@@ -581,7 +581,7 @@ export const ProfileDashboardView: React.FC<ProfileDashboardViewProps> = ({
                       </span>
                       {story.isMature && (
                         <span className="px-2 py-0.5 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded text-[10px] font-bold flex items-center gap-0.5">
-                          <Flame className="w-2.5 h-2.5" /> 18+
+                          <Flame className="w-2.5 h-2.5" /> Featured
                         </span>
                       )}
                       <span className="text-[11px] text-zinc-400 font-mono">{story.duration}</span>

@@ -58,7 +58,7 @@ export function getStoryDialect(
 
 export function getStoryMoodLabel(story: AudioStory): string {
   if (story.mood) return story.mood;
-  if (story.isMature || story.category === 'Mature') return '18+ Vault';
+  if (story.isMature || story.category === 'Mature') return 'Featured';
   if (story.category === 'Horror') return 'Katatakutan';
   if (story.category === 'Romance') return 'Pag-ibig';
   return story.category;

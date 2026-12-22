@@ -25,7 +25,7 @@ export const AdminChatModal: React.FC<AdminChatModalProps> = ({
     {
       id: 'm1',
       senderName: 'KwentongGabi Admin',
-      text: 'Mabuting gabi! May katanungan ka ba tungkol sa Creator Pass (₱100) o GCash top-up? Mag-mensahe lamang dito.',
+      text: 'Mabuting gabi! May katanungan ka ba tungkol sa Creator Upgrade Pass (₱100) o web credit top-up (merchant checkout)? Mag-mensahe lamang dito.',
       isAdmin: true,
       createdAt: '2026-03-01T20:00:00Z',
     },
@@ -80,7 +80,7 @@ export const AdminChatModal: React.FC<AdminChatModalProps> = ({
           </div>
           <div>
             <h3 className="text-base font-bold text-zinc-100">Direct Chat sa Admin (Inquiries)</h3>
-            <p className="text-xs text-zinc-400">Makipag-ugnayan sa KwentongGabi Admin para sa Creator Pass at GCash</p>
+            <p className="text-xs text-zinc-400">Makipag-ugnayan sa KwentongGabi Admin para sa Creator Upgrade Pass at merchant checkout</p>
           </div>
         </div>
 

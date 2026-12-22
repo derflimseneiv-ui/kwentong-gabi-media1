@@ -448,7 +448,7 @@ export const CreatorStudioView: React.FC<CreatorStudioViewProps> = ({
           </p>
         </div>
         <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-xs font-semibold flex items-center gap-1">
-          <CheckCircle2 className="w-3.5 h-3.5" /> 50/50 Split
+          <CheckCircle2 className="w-3.5 h-3.5" /> 70/30 Revenue Share
         </span>
       </div>
 
@@ -482,7 +482,7 @@ export const CreatorStudioView: React.FC<CreatorStudioViewProps> = ({
               <option value="Confessions">Confessions (SFW Feed)</option>
               <option value="Horror">Horror (SFW Feed)</option>
               <option value="Romance">Romance (SFW Feed)</option>
-              <option value="Mature">Mature (18+ Vault)</option>
+              <option value="Mature">Featured Collection</option>
               <option value="Podcasts">Podcasts (SFW Feed)</option>
             </select>
           </div>
@@ -512,7 +512,7 @@ export const CreatorStudioView: React.FC<CreatorStudioViewProps> = ({
                 className="w-4 h-4 accent-rose-500 rounded bg-zinc-900 border-zinc-700"
               />
               <span className="text-xs font-medium text-zinc-300">
-                Ilagay sa 18+ Age-Gated Mature Vault
+                Ilagay sa Featured Collection
               </span>
             </label>
           </div>

@@ -32,7 +32,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
           </div>
           <div>
             <h3 className="text-base font-bold text-zinc-100">KwentongGabi Policies & Monetization</h3>
-            <p className="text-xs text-zinc-400">Legal, Privacy, Creator Revenue & Ad Monetization Guidelines</p>
+            <p className="text-xs text-zinc-400">Flimzkie Computer Programming Services • Privacy, Revenue Share & Ad Guidelines</p>
           </div>
         </div>
 
@@ -41,7 +41,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
           {[
             { id: 'privacy', label: 'Privacy Policy' },
             { id: 'terms', label: 'Terms of Service' },
-            { id: 'monetization', label: 'Creator Monetization & 50/50' },
+            { id: 'monetization', label: 'Creator Monetization & 70/30' },
             { id: 'ads', label: 'Ad Monetization Policy' },
           ].map((tab) => (
             <button
@@ -63,8 +63,8 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
           {activeTab === 'privacy' && (
             <div className="space-y-3">
               <h4 className="font-bold text-zinc-100">Privacy Policy (Patakaran sa Privacy)</h4>
-              <p>Ang KwentongGabi ay nakatuon sa pagprotekta sa personal na impormasyon ng bawat tagapakinig, creator, at tagapangasiwa ng platform.</p>
-              <p>1. <strong>Kinokolektang Impormasyon:</strong> Pangalan, email address, GCash payment reference numbers, at audio/video recordings na iyong in-upload.</p>
+              <p>Ang KwentongGabi (pinapatakbo ng Flimzkie Computer Programming Services) ay nakatuon sa pagprotekta sa personal na impormasyon ng bawat tagapakinig at creator.</p>
+              <p>1. <strong>Kinokolektang Impormasyon:</strong> Pangalan, email address, merchant checkout reference numbers, at audio recordings na iyong in-upload.</p>
               <p>2. <strong>Paggamit ng Datos:</strong> Ginamit ang mga datos upang mapagana ang audio streaming, secure wallet credits, at admin moderation.</p>
               <p>3. <strong>Seguridad:</strong> Nakaprotekta ang database at storage sa pamamagitan ng Supabase Cloud security at secure HTTPS encryption.</p>
             </div>
@@ -74,7 +74,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
             <div className="space-y-3">
               <h4 className="font-bold text-zinc-100">Terms of Service (Mga Tuntunin ng Serbisyo)</h4>
               <p>Sa paggamit ng KwentongGabi, sumasang-ayon ka sa mga sumusunod:</p>
-              <p>1. <strong>Edad:</strong> Ang mga kwento sa 18+ Mature Vault ay para lamang sa mga edad 18 pataas.</p>
+              <p>1. <strong>Pangkalahatang Nilalaman:</strong> Lahat ng kwento sa public feed at Featured Collection ay dapat sumunod sa maayos at SFW community guidelines ng platform.</p>
               <p>2. <strong>Pag-uugali:</strong> Ipinagbabawal ang pag-upload ng labag sa batas, karahasan, o mapanirang-puri na content.</p>
               <p>3. <strong>Admin Control:</strong> Ang KwentongGabi Admin ay may karapatang suriin, alisin, o i-ban ang anumang post o account na lumalabag sa patakaran.</p>
             </div>
@@ -82,16 +82,16 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
 
           {activeTab === 'monetization' && (
             <div className="space-y-3">
-              <h4 className="font-bold text-zinc-100">Creator Monetization & 50/50 Split (Tips & Video/Audio Unlocks)</h4>
-              <p>1. <strong>50% Creator / 50% Platform Split:</strong> Ang mga creator ay tumatanggap ng 50% ng kabuuang kita mula sa mga paid audio/video unlocks at tips, habang ang 50% ay para sa platform maintenance.</p>
-              <p>2. <strong>Pagtanggap ng Bayad:</strong> Ang mga top-up at creator pass ay dumadaan sa secure GCash verification (09281814822) at inaaprubahan ng admin.</p>
+              <h4 className="font-bold text-zinc-100">Creator Upgrade Pass & 70/30 Revenue Share</h4>
+              <p>1. <strong>70% Creator / 30% Platform Split:</strong> Ang mga creator ay tumatanggap ng 70% ng kabuuang kita mula sa mga paid audio unlocks at tips, habang ang 30% ay para sa platform maintenance.</p>
+              <p>2. <strong>Checkout at Payout Review:</strong> Ang mga web credit top-up at Creator Upgrade Pass ay dumadaan sa neutral merchant checkout at manual scheduled review ng admin. Ang Creator Earnings / Payout Request ay pinoproseso rin sa pamamagitan ng manual scheduled review.</p>
             </div>
           )}
 
           {activeTab === 'ads' && (
             <div className="space-y-3">
               <h4 className="font-bold text-zinc-100">Ad Monetization & SFW Banner Ad Guidelines</h4>
-              <p>1. <strong>Ad Placements:</strong> Ang KwentongGabi ay handa na para sa digital ad monetization (Google AdSense, banner ads, at sponsor spots) na matatagpuan sa mga pampublikong feed.</p>
+              <p>1. <strong>Ad Placements:</strong> Ang KwentongGabi ay gumagamit ng piling SFW partner banners at sponsor placements na matatagpuan sa pampublikong feed nang hindi hinaharangan ang audio player.</p>
               <p>2. <strong>Family-Friendly Ads (SFW):</strong> Ang lahat ng lumalabas na ad banners ay sinasala upang matiyak na ligtas at angkop sa pangkalahatang audience.</p>
             </div>
           )}

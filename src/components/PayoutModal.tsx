@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Banknote, Copy, Check, Send, X, AlertCircle, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Banknote, Check, Send, X, AlertCircle, ShieldCheck, ShieldAlert } from 'lucide-react';
 
 interface PayoutModalProps {
   isOpen: boolean;
@@ -17,8 +17,6 @@ interface PayoutModalProps {
 
 const MIN_PAYOUT_PHP = 50;
 const PROCESSING_FEE_PHP = 5;
-const ADMIN_GCASH_NUMBER = '09281814822';
-const ADMIN_GCASH_NAME = 'KWENTONG GABI AUDIO';
 
 export const PayoutModal: React.FC<PayoutModalProps> = ({
   isOpen,
@@ -31,7 +29,6 @@ export const PayoutModal: React.FC<PayoutModalProps> = ({
   const [gcashNumber, setGcashNumber] = useState('');
   const [amountInput, setAmountInput] = useState<string>(String(Math.max(MIN_PAYOUT_PHP, Math.floor(userEarnings || MIN_PAYOUT_PHP))));
   const [referenceNumber, setReferenceNumber] = useState('');
-  const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState(false);
 
@@ -52,12 +49,6 @@ export const PayoutModal: React.FC<PayoutModalProps> = ({
   const isInvalidNumber = isNaN(parsedAmount) || parsedAmount <= 0;
   const isBelowMinimum = !isInvalidNumber && parsedAmount < MIN_PAYOUT_PHP;
   const isNotEnoughBalance = !isInvalidNumber && parsedAmount > userEarnings;
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(ADMIN_GCASH_NUMBER);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,9 +113,9 @@ export const PayoutModal: React.FC<PayoutModalProps> = ({
             <Banknote className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-zinc-100">Creator Payout Request (₱50 pataas)</h2>
+            <h2 className="text-xl font-bold text-zinc-100">Creator Earnings / Payout Request</h2>
             <p className="text-xs text-zinc-400">
-              Available Earnings: <strong className="text-emerald-400">₱{userEarnings}.00</strong>
+              Available Earnings: <strong className="text-emerald-400">₱{userEarnings}.00</strong> • 70/30 revenue share • Manual scheduled review
             </p>
           </div>
         </div>
@@ -150,28 +141,14 @@ export const PayoutModal: React.FC<PayoutModalProps> = ({
               </div>
             </div>
 
-            {/* Processing Fee Instruction */}
-            <div className="p-4 bg-amber-950/30 border border-amber-500/30 rounded-xl space-y-2.5">
+            {/* Processing Fee & Scheduled Review Info */}
+            <div className="p-4 bg-amber-950/30 border border-amber-500/30 rounded-xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-                <ShieldCheck className="w-4 h-4" /> Processing Fee: ₱{PROCESSING_FEE_PHP}.00 (Babayaran ng Creator)
+                <ShieldCheck className="w-4 h-4" /> Manual Scheduled Review • Processing Fee: ₱{PROCESSING_FEE_PHP}.00
               </div>
               <p className="text-[11px] text-zinc-300 leading-relaxed">
-                Minimum payout ay <strong>₱{MIN_PAYOUT_PHP}.00 pataas</strong>. Ipadala muna ang <strong>₱{PROCESSING_FEE_PHP}.00 processing pay</strong> sa Admin GCash at ilagay ang totoong Reference No. sa ibaba.
+                Minimum payout ay <strong>₱{MIN_PAYOUT_PHP}.00 pataas</strong>. Ilagay ang iyong recipient GCash details at reference number sa ibaba para sa manual scheduled review ng admin.
               </p>
-              <div className="flex items-center justify-between bg-zinc-950 px-3.5 py-2.5 rounded-xl border border-amber-500/20">
-                <div>
-                  <div className="text-sm font-mono font-bold text-zinc-100">{ADMIN_GCASH_NUMBER}</div>
-                  <div className="text-[10px] text-zinc-400">{ADMIN_GCASH_NAME}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors"
-                >
-                  {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                  {copied ? 'Kopya!' : 'Kopyahin'}
-                </button>
-              </div>
             </div>
 
             {errorMsg && (
@@ -270,7 +247,7 @@ export const PayoutModal: React.FC<PayoutModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  Totoong GCash Reference No. (₱{PROCESSING_FEE_PHP} Processing Fee)
+                  Payment Reference No. (₱{PROCESSING_FEE_PHP} Processing Fee)
                 </label>
                 <input
                   type="text"

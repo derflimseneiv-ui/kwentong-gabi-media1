@@ -696,11 +696,11 @@ export async function approveSupabaseCreditRequest(
 
     await client.from('notifications').insert({
       user_id: req.userId,
-      title: req.type === 'creator_pass' ? 'Na-approve ang Creator Pass!' : 'Na-approve ang Credit Payment!',
+      title: req.type === 'creator_pass' ? 'Na-approve ang Creator Upgrade Pass!' : 'Na-approve ang Credit Payment!',
       message:
         req.type === 'creator_pass'
-          ? 'Active Creator ka na ngayon! Maaari ka nang mag-post at kumita ng 50/50 split.'
-          : `Na-approve na ni Admin ang iyong GCash payment na ₱${req.amountPhp}.00 (Ref: ${req.gcashRefNumber}). Pumasok na ang ${req.creditsRequested} Credits sa iyong wallet!`,
+          ? 'Active Creator ka na ngayon! Maaari ka nang mag-post at kumita ng 70/30 revenue share (manual scheduled review).'
+          : `Na-approve na ang iyong merchant checkout payment na ₱${req.amountPhp}.00 (Ref: ${req.gcashRefNumber}). Pumasok na ang ${req.creditsRequested} Credits sa iyong wallet!`,
       type: req.type === 'creator_pass' ? 'creator_approved' : 'credit_approved',
     });
 

@@ -41,7 +41,7 @@ export type FeedFilterOption =
   | 'Tagalog'
   | 'Bisaya/Cebuano'
   | 'Ilocano'
-  | '18+ Vault';
+  | 'Featured';
 
 interface FeedViewProps {
   stories: AudioStory[];
@@ -101,7 +101,7 @@ const FILTER_PILLS: FeedFilterOption[] = [
   'Tagalog',
   'Bisaya/Cebuano',
   'Ilocano',
-  '18+ Vault',
+  'Featured',
 ];
 
 export const FeedView: React.FC<FeedViewProps> = ({
@@ -625,14 +625,14 @@ export const FeedView: React.FC<FeedViewProps> = ({
           )}
         </div>
 
-        {/* Mood & Dialect Filter Pills + Age-Gated 18+ Vault */}
+        {/* Mood & Dialect Filter Pills + Featured Collection */}
         <div
           role="tablist"
           aria-label="I-filter ayon sa mood o wika"
           className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none"
         >
           {FILTER_PILLS.map((pill) => {
-            const isVault = pill === '18+ Vault';
+            const isVault = pill === 'Featured';
             const isActive = selectedFilter === pill;
             return (
               <button
@@ -794,7 +794,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
         <div className="px-4 py-2.5 bg-rose-950/30 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center justify-between gap-2">
           <span>
             May <strong>{matureMatchCount}</strong> tugmang kwento sa{' '}
-            <strong>18+ Vault</strong> para sa "{searchTerm.trim()}".
+            <strong>Featured</strong> para sa "{searchTerm.trim()}".
           </span>
           <button
             type="button"

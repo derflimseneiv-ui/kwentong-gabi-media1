@@ -311,9 +311,9 @@ async function resolveDynamicOgMeta(req: Request, storyId: string): Promise<Dyna
 
     if (isMatureOrHidden) {
       return {
-        title: 'KwentongGabi — 18+ Mature Vault Audio Story',
+        title: 'KwentongGabi — Featured Audio Story',
         description:
-          'Mag-verify ng edad at makinig sa eksklusibong pang-gabi voice confessions sa KwentongGabi Midnight Radio.',
+          'Makinig sa eksklusibong pang-gabi audio stories at voice confessions sa KwentongGabi Midnight Radio.',
         url: ogUrl,
         image: safeFallbackImage,
         type: 'website',
@@ -1237,7 +1237,7 @@ async function startServer() {
       if (!/^\d{9,15}$/.test(gcashRef)) {
         res.status(400).json({
           success: false,
-          error: 'Ilagay ang totoong 9–15 digit GCash Reference Number.',
+          error: 'Ilagay ang totoong 9–15 digit Checkout Reference Number.',
         });
         return;
       }
@@ -1411,11 +1411,11 @@ async function startServer() {
 
       await client.from('notifications').insert({
         user_id: targetUserId,
-        title: reqType === 'creator_pass' ? 'Na-approve ang Creator Pass!' : 'Na-approve ang Credit Payment!',
+        title: reqType === 'creator_pass' ? 'Na-approve ang Creator Upgrade Pass!' : 'Na-approve ang Credit Payment!',
         message:
           reqType === 'creator_pass'
-            ? 'Active Creator ka na ngayon! Maaari ka nang mag-post at kumita ng 50/50 split.'
-            : `Na-approve na ni Admin ang iyong GCash payment na ₱${amountPhp}.00 (Ref: ${gcashRef}). Pumasok na ang ${creditsToAdd} Credits sa iyong wallet!`,
+            ? 'Active Creator ka na ngayon! Maaari ka nang mag-post at kumita ng 70/30 revenue share (manual scheduled review).'
+            : `Na-approve na ang iyong merchant checkout payment na ₱${amountPhp}.00 (Ref: ${gcashRef}). Pumasok na ang ${creditsToAdd} Credits sa iyong wallet!`,
         type: reqType === 'creator_pass' ? 'creator_approved' : 'credit_approved',
       });
 
@@ -1478,7 +1478,7 @@ async function startServer() {
       await client.from('notifications').insert({
         user_id: String(updatedReq.user_id || ''),
         title: 'Na-reject ang Request',
-        message: `Hindi na-verify ang iyong GCash Ref: ${updatedReq.gcash_ref || updatedReq.gcash_ref_number} (₱${updatedReq.amount ?? updatedReq.amount_php ?? 0}.00).`,
+        message: `Hindi na-verify ang iyong Checkout Ref: ${updatedReq.gcash_ref || updatedReq.gcash_ref_number} (₱${updatedReq.amount ?? updatedReq.amount_php ?? 0}.00).`,
         type: 'rejected',
       });
 

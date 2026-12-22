@@ -39,7 +39,7 @@ export const TipModal: React.FC<TipModalProps> = ({
           <h3 className="text-lg font-bold text-zinc-100">Mag-abot ng Tip kay Creator</h3>
         </div>
         <p className="text-xs text-zinc-400 mb-4">
-          Suportahan si <strong className="text-zinc-200">{publicCreatorName}</strong> (50/50 Creator Split).
+          Suportahan si <strong className="text-zinc-200">{publicCreatorName}</strong> (70/30 Revenue Share).
         </p>
 
         <div className="grid grid-cols-3 gap-2 mb-5">

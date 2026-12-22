@@ -91,14 +91,14 @@ export const WalletView: React.FC<WalletViewProps> = ({
               <span className="text-sm font-semibold text-rose-400">Credits</span>
             </div>
             <p className="text-[11px] text-zinc-500">
-              1 Credit = ₱1.00 • Papasok lamang sa wallet kapag na-approve ng Admin ang GCash payment.
+              1 Credit = ₱1.00 • Papasok lamang sa wallet pagkatapos ng manual scheduled review ng merchant checkout.
             </p>
           </div>
           <button
             onClick={() => onOpenGCashModal('topup')}
             className="relative z-10 w-full py-3.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-bold text-xs md:text-sm rounded-2xl shadow-xl shadow-rose-950/60 transition-all flex items-center justify-center gap-2"
           >
-            <Coins className="w-4 h-4" /> Request Credit (GCash)
+            <Coins className="w-4 h-4" /> Web Credit Top-Up (Checkout)
           </button>
         </div>
 
@@ -107,14 +107,14 @@ export const WalletView: React.FC<WalletViewProps> = ({
           <div className="absolute right-0 top-0 w-48 h-48 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
           <div className="relative z-10 space-y-2">
             <div className="flex items-center gap-2 text-xs text-emerald-300 font-semibold">
-              <Banknote className="w-4 h-4 text-emerald-400" /> Creator Earnings (Pwedeng i-Payout)
+              <Banknote className="w-4 h-4 text-emerald-400" /> Creator Earnings / Payout Request
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-4xl font-black text-emerald-400 tracking-tight">₱{user.earnings ?? 0}</span>
               <span className="text-sm font-semibold text-zinc-400">.00 PHP</span>
             </div>
             <p className="text-[11px] text-zinc-400">
-              Dito napupunta ang 50% kita mula sa Unlock at Tip ng mga listeners. Minimum payout: <strong>₱50 pataas</strong>.
+              Dito napupunta ang 70% revenue share mula sa Unlock at Tip ng mga listeners. Minimum payout: <strong>₱50 pataas</strong> (manual scheduled review).
             </p>
           </div>
 
@@ -143,7 +143,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
         <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-3xl space-y-4 shadow-xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
-              <Sparkles className="w-4 h-4 text-amber-400" /> Creator Pass Status
+              <Sparkles className="w-4 h-4 text-amber-400" /> Creator Upgrade Pass Status
             </div>
             {user.isCreator ? (
               <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-xs font-semibold flex items-center gap-1">
@@ -157,7 +157,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
           </div>
 
           <p className="text-xs text-zinc-400 leading-relaxed">
-            Ngayon ay <strong>LIBRE NA</strong> maging Creator! Maging active creator agad nang walang bayad para makapag-post ng mga kwento, kumita ng 50/50 split sa Earnings, at mag-request ng payout (₱50 pataas)!
+            Ngayon ay <strong>LIBRE NA</strong> maging Creator! Maging active creator agad nang walang bayad para makapag-post ng mga kwento, kumita ng 70/30 revenue share sa Earnings, at mag-request ng payout (manual scheduled review, ₱50 pataas)!
           </p>
 
           {!user.isCreator && (
@@ -165,7 +165,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
               onClick={onUpgradeFreeCreator}
               className="w-full py-3.5 bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4" /> Kunin ang Creator Pass (LIBRE NA)
+              <ShieldCheck className="w-4 h-4" /> Kunin ang Creator Upgrade Pass (LIBRE NA)
             </button>
           )}
         </div>
@@ -249,14 +249,14 @@ export const WalletView: React.FC<WalletViewProps> = ({
       <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-3xl space-y-4 shadow-xl">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-zinc-400" /> Kasaysayan ng Request Credit & Creator Pass
+            <Clock className="w-4 h-4 text-zinc-400" /> Kasaysayan ng Credit Top-Up & Creator Upgrade Pass
           </h3>
           <span className="text-xs text-zinc-500 font-mono">{userCreditRequests.length} requests</span>
         </div>
 
         {userCreditRequests.length === 0 ? (
           <div className="py-8 text-center text-xs text-zinc-500">
-            Wala pang credit request. I-click ang "Request Credit (GCash)" para magsimula.
+            Wala pang credit request. I-click ang "Web Credit Top-Up (Checkout)" para magsimula.
           </div>
         ) : (
           <div className="space-y-3">
@@ -265,7 +265,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-zinc-100">
-                      {req.type === 'topup' ? `Request Credit (${req.creditsRequested} Credits)` : '₱100 Creator Pass'}
+                      {req.type === 'topup' ? `Web Credit Top-Up (${req.creditsRequested} Credits)` : 'Creator Upgrade Pass (₱100)'}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${

@@ -1389,7 +1389,7 @@ export default function App() {
     const finalAmount = type === 'creator_pass' ? 100 : Math.floor(Number(amount));
 
     if (!cleanSender || !isValidGcashRef(cleanRef)) {
-      const err = 'Ilagay ang totoong GCash Sender Name at 9–15 digit Reference Number.';
+      const err = 'Ilagay ang pangalan ng nagpadala at 9–15 digit Checkout Reference Number.';
       showToast(err, 5000, 'error');
       return { success: false, error: err };
     }
@@ -1407,7 +1407,7 @@ export default function App() {
       payoutRequests.some((p) => p.status !== 'Rejected' && normalizeGcashRef(p.referenceNumber) === cleanRef);
 
     if (duplicateRef) {
-      const err = 'Nagamit na ang GCash Reference Number na ito. Bawal ang duplicate request.';
+      const err = 'Nagamit na ang Reference Number na ito. Bawal ang duplicate request.';
       showToast(err, 5000, 'error');
       return { success: false, error: err };
     }
@@ -1480,7 +1480,7 @@ export default function App() {
       pushNotification(
         req.userId,
         'Na-approve ang Credit Payment!',
-        `Na-approve na ni Admin ang iyong GCash payment na ₱${req.amountPhp}.00 (Ref: ${req.gcashRefNumber}). Pumasok na ang ${req.creditsRequested} Credits sa iyong wallet!`,
+        `Na-approve na ang iyong web credit checkout na ₱${req.amountPhp}.00 (Ref: ${req.gcashRefNumber}). Pumasok na ang ${req.creditsRequested} Credits sa iyong wallet!`,
         'credit_approved'
       );
       showToast(`Na-approve sa Supabase! Pumasok ang ${req.creditsRequested} Credits kay ${req.userName}.`);
@@ -1495,11 +1495,11 @@ export default function App() {
       }
       pushNotification(
         req.userId,
-        'Na-approve ang Creator Pass!',
-        `Active Creator ka na ngayon! Maaari ka nang mag-post, kumita ng 50/50 split, at mag-request ng payout.`,
+        'Na-approve ang Creator Upgrade Pass!',
+        `Active Creator ka na ngayon! Maaari ka nang mag-post, kumita ng 70/30 revenue share, at mag-submit ng Payout Request (manual scheduled review).`,
         'creator_approved'
       );
-      showToast(`Na-approve sa Supabase ang Creator Pass ni ${req.userName}!`);
+      showToast(`Na-approve sa Supabase ang Creator Upgrade Pass ni ${req.userName}!`);
     }
 
     syncWithSupabase();
@@ -1526,7 +1526,7 @@ export default function App() {
     pushNotification(
       req.userId,
       'Na-reject ang Request',
-      `Hindi na-verify ang iyong GCash Ref: ${req.gcashRefNumber} (₱${req.amountPhp}.00). Makipag-ugnayan sa Admin Inquiries.`,
+      `Hindi na-verify ang iyong Checkout Ref: ${req.gcashRefNumber} (₱${req.amountPhp}.00). Makipag-ugnayan sa Admin Inquiries.`,
       'rejected'
     );
     showToast('Na-reject na sa Supabase ang credit request.');

@@ -159,7 +159,7 @@ export const StoryCard: React.FC<StoryCardProps> = ({
   const canDelete = user.isAdmin || story.creatorId === user.id;
 
   const publicCreatorName = getPublicCreatorName(story.creatorName, story.creatorId);
-  const moodLabel = isMatureTheme ? '18+ Vault' : getStoryMoodLabel(story);
+  const moodLabel = isMatureTheme ? 'Featured' : getStoryMoodLabel(story);
   const dialectLabel = getStoryDialect(story);
   const teaserText = getStoryTeaser(story.script);
   const ambientProfile = resolveAmbientMood(story);

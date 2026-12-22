@@ -37,7 +37,7 @@ export const PromoDemoModal: React.FC<PromoDemoModalProps> = ({ isOpen, onClose 
             Pinoy Late-Night Audio Stories & Voice Confessions
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
-            Damhin ang takot, pag-ibig, at mga lihim sa ilalim ng buwan. Live na sa opisyal na KwentongGabi subdomain at handa nang pakinggan ng buong Pilipinas!
+            Damhin ang takot, pag-ibig, at mga kwentong gabi mula sa Flimzkie Computer Programming Services. Live na sa opisyal na KwentongGabi subdomain!
           </p>
         </div>
 
@@ -81,19 +81,19 @@ export const PromoDemoModal: React.FC<PromoDemoModalProps> = ({ isOpen, onClose 
 
           <div className="bg-zinc-900/80 border border-zinc-800 p-4 rounded-2xl space-y-2">
             <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
-              <Flame className="w-4 h-4" /> SFW Feed & 18+ Vault
+              <Flame className="w-4 h-4" /> Public Feed & Featured Collection
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              May malayang SFW public feed para sa lahat at age-gated 18+ vault para sa mga maiinit at matitinding kwento ng pag-ibig.
+              May malayang SFW public feed para sa lahat at curated Featured Collection para sa mga piling late-night drama at voice confessions.
             </p>
           </div>
 
           <div className="bg-zinc-900/80 border border-zinc-800 p-4 rounded-2xl space-y-2">
             <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-              <Wallet className="w-4 h-4" /> Hiwalay na Wallet & Earnings
+              <Wallet className="w-4 h-4" /> Wallet & Creator Earnings
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Hiwalay ang Wallet Credits (pambili ng kwento) at Creator Earnings (withdrawable cash), kasama ang GCash payment verification at 100% admin buy credits.
+              Hiwalay ang Wallet Credits (web credit top-up via merchant checkout) at Creator Earnings / Payout Request (70/30 revenue share, manual scheduled review).
             </p>
           </div>
 

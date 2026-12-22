@@ -135,7 +135,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         aria-label="Pangunahing Nabigasyon"
         className="fixed bottom-0 left-0 right-0 z-40 bg-[#12080d]/95 backdrop-blur-xl border-t border-[#3a1d26] shadow-[0_-12px_32px_rgba(0,0,0,0.85)] print:hidden pb-[env(safe-area-inset-bottom)]"
       >
-        {/* Row 1 of Bottom Dock: Moved Top Buttons (18+ Vault, Messenger, Inquiries, Admin) */}
+        {/* Row 1 of Bottom Dock: Moved Top Buttons (Featured, Messenger, Inquiries, Admin) */}
         <div className="border-b border-[#28121a] px-2 py-1">
           <div className="max-w-2xl mx-auto flex items-center justify-center gap-1.5 sm:gap-2">
             <button
@@ -148,7 +148,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               }`}
             >
               <Flame className="w-3 h-3 text-rose-400 shrink-0" />
-              <span>18+ Vault</span>
+              <span>Featured</span>
             </button>
 
             <button

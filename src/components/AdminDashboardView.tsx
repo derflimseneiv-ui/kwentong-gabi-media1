@@ -268,7 +268,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <ApiDiagnosticsView />
       )}
 
-      {/* Platform Economy Stats (50/50 Split) */}
+      {/* Platform Economy Stats (70/30 Revenue Share) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-5 bg-zinc-900 border border-zinc-800 rounded-2xl space-y-1 shadow-lg">
           <div className="text-xs text-zinc-400 font-medium">Total Tips & Unlocks</div>
@@ -277,13 +277,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         </div>
 
         <div className="p-5 bg-zinc-900 border border-emerald-500/30 rounded-2xl space-y-1 shadow-lg">
-          <div className="text-xs text-emerald-400 font-medium">50% Creator Revenue Split</div>
+          <div className="text-xs text-emerald-400 font-medium">70% Creator Revenue Share</div>
           <div className="text-2xl font-black text-emerald-300">₱{creatorRevenue + 625}.00</div>
-          <div className="text-[10px] text-zinc-500">Ibinahagi sa mga Creators (Tips & Unlocks)</div>
+          <div className="text-[10px] text-zinc-500">Ibinahagi sa mga Creators (Manual Scheduled Review)</div>
         </div>
 
         <div className="p-5 bg-zinc-900 border border-amber-500/30 rounded-2xl space-y-1 shadow-lg">
-          <div className="text-xs text-amber-400 font-medium">50% Platform Share</div>
+          <div className="text-xs text-amber-400 font-medium">30% Platform Share</div>
           <div className="text-2xl font-black text-amber-300">₱{platformRevenue + 625}.00</div>
           <div className="text-[10px] text-zinc-500">Platform Maintenance</div>
         </div>
@@ -631,7 +631,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   disabled={isBatchExporting}
                   className="accent-rose-500 rounded"
                 />
-                <span>Exclude 18+ Mature Vault</span>
+                <span>Exclude Featured Collection</span>
               </label>
 
               <label className="flex items-center gap-1.5 text-zinc-300">

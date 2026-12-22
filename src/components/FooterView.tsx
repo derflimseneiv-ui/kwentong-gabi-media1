@@ -96,7 +96,7 @@ export const FooterView: React.FC<FooterViewProps> = ({ onOpenPromoDemo }) => {
             </button>
             <span>•</span>
             <button onClick={() => openPolicy('monetization')} className="hover:text-rose-400 transition-colors">
-              50/50 Creator Split
+              70/30 Revenue Share
             </button>
             <span>•</span>
             <button onClick={() => openPolicy('ads')} className="hover:text-rose-400 transition-colors">
@@ -105,7 +105,7 @@ export const FooterView: React.FC<FooterViewProps> = ({ onOpenPromoDemo }) => {
           </div>
 
           <div className="text-[11px] text-zinc-600 font-mono">
-            © 2026 KwentongGabi. All rights reserved.
+            © 2026 Flimzkie Computer Programming Services · KwentongGabi. All rights reserved.
           </div>
         </div>
       </footer>
